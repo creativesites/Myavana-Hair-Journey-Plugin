@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
 $currentUser = wp_get_current_user();
 $is_logged_in = is_user_logged_in();
 $avatarUrl = '';
-$displayName = $currentUser->display_name ?: $currentUser->user_login;
+$displayName = \Myavana\Next\Core\MemberName::displayFor($currentUser);
 $currentUserId = get_current_user_id();
 if ($is_logged_in) {
     $custom_avatar = get_user_meta($currentUserId, 'myavana_custom_avatar_url', true);
@@ -40,9 +40,11 @@ if ($is_logged_in) {
                 <a href="#journey" class="myavana-next-nav-link" data-tab="journey">
                     <?php esc_html_e('My Timeline', 'myavana-hair-journey-next'); ?>
                 </a>
+                <?php if (\Myavana\Next\Core\LaunchScope::ROUTINES_ENABLED) : ?>
                 <a href="#routine" class="myavana-next-nav-link" data-tab="routine" data-routine-panel="routine">
                     <?php esc_html_e('Routines', 'myavana-hair-journey-next'); ?>
                 </a>
+                <?php endif; ?>
                 <a href="#routine" class="myavana-next-nav-link" data-tab="routine" data-routine-panel="goals">
                     <?php esc_html_e('Goals', 'myavana-hair-journey-next'); ?>
                 </a>
@@ -60,11 +62,17 @@ if ($is_logged_in) {
                     <?php esc_html_e('Today', 'myavana-hair-journey-next'); ?><span aria-hidden="true">⌁</span>
                 </a>
                 <a href="#auth" class="myavana-next-nav-link myavana-next-nav-locked" data-open-auth="signup" data-guard-label="Your private progress timeline">
-                    <?php esc_html_e('My Journey', 'myavana-hair-journey-next'); ?><span aria-hidden="true">⌁</span>
+                    <?php esc_html_e('My Timeline', 'myavana-hair-journey-next'); ?><span aria-hidden="true">⌁</span>
                 </a>
+<?php if (\Myavana\Next\Core\LaunchScope::ROUTINES_ENABLED) : ?>
                 <a href="#auth" class="myavana-next-nav-link myavana-next-nav-locked" data-open-auth="signup" data-guard-label="Your personalized routines and goals">
                     <?php esc_html_e('Routines', 'myavana-hair-journey-next'); ?><span aria-hidden="true">⌁</span>
                 </a>
+                <?php else : ?>
+                <a href="#auth" class="myavana-next-nav-link myavana-next-nav-locked" data-open-auth="signup" data-guard-label="Your hair goals">
+                    <?php esc_html_e('Goals', 'myavana-hair-journey-next'); ?><span aria-hidden="true">⌁</span>
+                </a>
+                <?php endif; ?>
                 <?php endif; ?>
             </nav>
 
@@ -86,13 +94,13 @@ if ($is_logged_in) {
                 <?php if (is_user_logged_in()) : ?>
                     <div class="myavana-next-account-menu">
                         <button type="button" class="myavana-next-avatar-btn" id="myavana-account-trigger" aria-haspopup="true" aria-expanded="false" aria-controls="myavana-account-dropdown" title="<?php echo esc_attr($displayName); ?>">
-                            <img src="<?php echo esc_url($avatarUrl); ?>" alt="<?php echo esc_attr($displayName); ?>" class="myavana-next-avatar-img" />
+                            <img src="<?php echo esc_url($avatarUrl); ?>" alt="<?php echo esc_attr($displayName); ?>" class="myavana-next-avatar-img"<?php echo \Myavana\Next\Core\MemberName::avatarFallbackAttr($displayName); // phpcs:ignore ?> />
                             <span class="myavana-next-avatar-name"><?php echo esc_html($displayName); ?></span>
                         </button>
 
                         <div class="myavana-account-dropdown" id="myavana-account-dropdown" role="menu" hidden>
                             <div class="myavana-account-dropdown-header">
-                                <img src="<?php echo esc_url($avatarUrl); ?>" alt="<?php echo esc_attr($displayName); ?>" class="myavana-account-dropdown-avatar" />
+                                <img src="<?php echo esc_url($avatarUrl); ?>" alt="<?php echo esc_attr($displayName); ?>" class="myavana-account-dropdown-avatar"<?php echo \Myavana\Next\Core\MemberName::avatarFallbackAttr($displayName); // phpcs:ignore ?> />
                                 <div class="myavana-account-dropdown-identity">
                                     <strong><?php echo esc_html($displayName); ?></strong>
                                     <span><?php echo esc_html($currentUser->user_email); ?></span>

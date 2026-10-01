@@ -273,13 +273,18 @@
             '.mya-logo-badge.glow{box-shadow:0 0 12px rgba(231,166,144,0.5);border-color:' + COLORS.coral + ';}',
 
             // Launcher Button (Mobile-First Floating Companion Pill)
-            '.mya-launcher{position:fixed;bottom:24px;left:24px;height:52px;padding:0 18px 0 10px;border-radius:9999px;',
-            'background:' + COLORS.onyx + ';color:#ffffff;border:1px solid rgba(255,255,255,0.14);cursor:pointer;',
-            'box-shadow:0 10px 28px rgba(0,0,0,0.2), 0 2px 8px rgba(231,166,144,0.2);',
-            'display:flex;align-items:center;gap:10px;font-family:Archivo,-apple-system,sans-serif;font-size:14px;font-weight:600;',
-            'z-index:999998;transition:all 0.22s cubic-bezier(0.4,0,0.2,1);outline:none;user-select:none;}',
-            '.mya-launcher:hover{transform:translateY(-2px);box-shadow:0 14px 34px rgba(0,0,0,0.26), 0 4px 14px rgba(231,166,144,0.35);background:' + COLORS.onyxSoft + ';}',
-            '.mya-launcher-badge{background:' + COLORS.coral + ';color:' + COLORS.onyx + ';font-size:10px;font-weight:700;padding:2px 7px;border-radius:9999px;text-transform:uppercase;letter-spacing:0.04em;}',
+            // A quiet onyx disc with a coral hairline; "Ask Mya" unfurls on hover.
+            '.mya-launcher{position:fixed;bottom:28px;left:28px;height:56px;min-width:56px;padding:0 8px;border-radius:9999px;',
+            'background:' + COLORS.onyx + ';color:#ffffff;border:0;cursor:pointer;',
+            'box-shadow:0 0 0 1px rgba(231,166,144,0.55), 0 0 0 5px rgba(255,255,255,0.9), 0 14px 32px rgba(34,35,35,0.22);',
+            'display:flex;align-items:center;gap:0;font-family:Archivo,-apple-system,sans-serif;font-size:12px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;',
+            'z-index:999998;transition:transform 0.3s cubic-bezier(0.22,1,0.36,1), box-shadow 0.3s ease, gap 0.3s ease, padding 0.3s ease;outline:none;user-select:none;}',
+            '.mya-launcher .mya-logo-badge{box-shadow:none;border:0;}',
+            '.mya-launcher-label{max-width:0;overflow:hidden;white-space:nowrap;opacity:0;transition:max-width 0.34s cubic-bezier(0.22,1,0.36,1), opacity 0.22s ease;}',
+            '.mya-launcher-dot{position:absolute;top:6px;left:42px;width:9px;height:9px;border-radius:50%;background:' + COLORS.coral + ';box-shadow:0 0 0 2px ' + COLORS.onyx + ';}',
+            '.mya-launcher:hover,.mya-launcher:focus-visible{transform:translateY(-2px);gap:12px;padding:0 20px 0 8px;',
+            'box-shadow:0 0 0 1px ' + COLORS.coral + ', 0 0 0 5px rgba(255,255,255,0.95), 0 18px 38px rgba(34,35,35,0.26);}',
+            '.mya-launcher:hover .mya-launcher-label,.mya-launcher:focus-visible .mya-launcher-label{max-width:120px;opacity:1;}',
             '.mya-launcher.is-right{left:auto;right:24px;}',
             // Hidden — not display:none — so it animates back on close.
             '.mya-launcher.is-morphed{opacity:0;transform:scale(0.6) translateY(10px);pointer-events:none;',
@@ -938,9 +943,9 @@
             '.mya-nav-item:active{transform:scale(0.96);}',
 
             // Launcher: a slow breathing halo so it reads as present, not urgent
-            '@keyframes myaHalo{0%,100%{box-shadow:0 10px 28px rgba(0,0,0,0.2),0 0 0 0 rgba(231,166,144,0.34);}50%{box-shadow:0 10px 28px rgba(0,0,0,0.2),0 0 0 9px rgba(231,166,144,0);}}',
-            '.mya-launcher{animation:myaHalo 3.6s ease-out infinite;}',
-            '.mya-launcher:hover{animation-play-state:paused;}',
+            // Launcher: arrives once, then stays still; presence is the coral dot.
+            '@keyframes myaArrive{from{opacity:0;transform:translateY(12px) scale(0.92);}to{opacity:1;transform:none;}}',
+            '.mya-launcher:not(.is-morphed){animation:myaArrive 0.6s cubic-bezier(0.22,1,0.36,1) 0.4s backwards;}',
             '.mya-launcher:active{transform:translateY(0) scale(0.97);}',
 
             // Composer: lift the whole bar on focus
@@ -987,17 +992,45 @@
 
     // ---- DOM Builder ----
 
+    // On phones the launcher would sit on top of whatever she is reading.
+    // While she scrolls down it slides mostly off the left edge, leaving a
+    // sliver; scrolling up, pausing, or tapping the sliver brings it back.
+    function tuckLauncherWhileScrolling(launcher) {
+        var lastY = window.pageYOffset || 0;
+        var idleTimer = null;
+        var mq = window.matchMedia ? window.matchMedia('(max-width: 991px)') : null;
+        function untuck() { launcher.classList.remove('is-tucked'); }
+        window.addEventListener('scroll', function () {
+            if (!mq || !mq.matches) return;
+            var y = window.pageYOffset || 0;
+            if (y > lastY + 6 && y > 80) {
+                launcher.classList.add('is-tucked');
+            } else if (y < lastY - 6) {
+                untuck();
+            }
+            lastY = y;
+            window.clearTimeout(idleTimer);
+            idleTimer = window.setTimeout(untuck, 1400);
+        }, { passive: true });
+        launcher.addEventListener('click', function (e) {
+            if (launcher.classList.contains('is-tucked')) {
+                e.stopImmediatePropagation();
+                untuck();
+            }
+        }, true);
+    }
+
     function buildWidget() {
         var side = state.position === 'bottom-right' ? 'is-right' : '';
 
         // Launcher Button
         var launcher = document.createElement('button');
         launcher.className = 'mya-launcher ' + side;
-        launcher.setAttribute('aria-label', 'Open Mya Hair AI Companion');
+        launcher.setAttribute('aria-label', 'Ask Mya, your hair companion');
         launcher.innerHTML = [
-            getMyaLogoHtml(30, 'glow'),
-            '<span>Mya</span>',
-            '<span class="mya-launcher-badge">AI</span>'
+            getMyaLogoHtml(40),
+            '<span class="mya-launcher-label">Ask Mya</span>',
+            '<span class="mya-launcher-dot" aria-hidden="true"></span>'
         ].join('');
         launcher.addEventListener('click', togglePanel);
 
@@ -1259,6 +1292,7 @@
 
         document.body.appendChild(launcher);
         document.body.appendChild(panel);
+        tuckLauncherWhileScrolling(launcher);
 
         state.els = {
             launcher: launcher,
@@ -1581,8 +1615,8 @@
         var band = el('div', 'mya-section');
         var cells = [];
         cells.push({ num: data.totalEntries != null ? data.totalEntries : entries.length, lbl: 'Entries' });
-        if (typeof stats.currentStreak === 'number') {
-            cells.push({ num: stats.currentStreak, lbl: 'Day Streak' });
+        if (typeof stats.weeksInARow === 'number' && stats.weeksInARow > 1) {
+            cells.push({ num: stats.weeksInARow, lbl: 'Weeks in a row' });
         }
         if (data.lengthGain != null) {
             cells.push({ num: (data.lengthGain > 0 ? '+' : '') + data.lengthGain, unit: 'in', lbl: 'Length Gain' });
@@ -2268,10 +2302,10 @@
 
         // --- Momentum: streak, entries, level. Only what the host reported. ---
         var band = [];
-        if (typeof stats.currentStreak === 'number') band.push({ num: stats.currentStreak, lbl: 'Day Streak' });
+        if (typeof stats.weeksInARow === 'number' && stats.weeksInARow > 1) band.push({ num: stats.weeksInARow, lbl: 'Weeks in a row' });
         band.push({ num: data.totalEntries != null ? data.totalEntries : (data.entries || []).length, lbl: 'Entries' });
         if (data.lengthGain != null) band.push({ num: (data.lengthGain > 0 ? '+' : '') + data.lengthGain, unit: 'in', lbl: 'Length Gain' });
-        else if (typeof stats.longestStreak === 'number') band.push({ num: stats.longestStreak, lbl: 'Best Streak' });
+        else if (data.dayCount) band.push({ num: data.dayCount, lbl: 'Days In' });
 
         var bandEl = el('div', '');
         bandEl.innerHTML = '<div class="mya-band">' + band.slice(0, 3).map(function (c, idx) {
@@ -2282,7 +2316,9 @@
         content.appendChild(bandEl);
 
         // --- Level progress, when the platform runs gamification ---
-        if (stats.level && stats.nextLevelPoints) {
+        // Points and levels are off for this launch (LaunchScope::REWARDS_ENABLED).
+        var rewardsOn = !window.myavanaNextData || !!window.myavanaNextData.rewardsEnabled;
+        if (rewardsOn && stats.level && stats.nextLevelPoints) {
             var pts = stats.totalPoints || 0;
             var lvlPct = Math.max(0, Math.min(100, Math.round((pts / stats.nextLevelPoints) * 100)));
             var lvl = el('div', 'mya-goal mya-rise');
@@ -2474,7 +2510,7 @@
 
         for (var i = 0; i < candidates.length; i++) {
             var c = String(candidates[i] || '').toLowerCase();
-            if (ROUTES[c]) return c;
+            if (ROUTES[c]) return routinesOff() && c === 'routine' ? 'goals' : c;
             // Tolerate the older descriptive view names (today_hub, goals_overview…)
             for (var key in ROUTES) {
                 if (ROUTES.hasOwnProperty(key) && c.indexOf(key) !== -1) return key;
@@ -2482,16 +2518,22 @@
         }
 
         var hash = (window.location.hash || '').replace(/^#!?/, '').split('?')[0].toLowerCase();
-        if (ROUTES[hash]) return hash;
+        if (ROUTES[hash]) return routinesOff() && hash === 'routine' ? 'goals' : hash;
 
         return 'home';
+    }
+
+    // With Routines switched off, the #routine view is the Goals page.
+    function routinesOff() {
+        var d = window.myavanaNextData;
+        return !!d && !d.routinesEnabled;
     }
 
     var STARTERS = {
         today: [
             { text: "What's on my plate today?", prompt: "What should I focus on for my hair today?" },
             { text: 'Log a 10-second scalp check-in', prompt: 'I want to log a quick scalp check-in for today' },
-            { text: 'How is my streak looking?', prompt: 'How is my hair care consistency streak looking this week?' }
+            { text: 'How consistent have I been?', prompt: 'How consistent have I been with logging my hair journey these past few weeks?' }
         ],
         journey: [
             { text: 'What has changed since I started?', prompt: 'Looking at my journey entries, what has actually changed since I started?' },
@@ -2520,7 +2562,7 @@
         ],
         home: [
             { text: "Today's humidity & frizz outlook", prompt: 'What is the hair weather forecast and humidity recommendation for my hair today?' },
-            { text: "Show today's routine checklist", prompt: "Show today's routine checklist" },
+            { text: 'What should I try on wash day?', prompt: 'Based on my Hair Journey, what should I try on my next wash day?' },
             { text: 'Does my regimen match my hair?', prompt: 'Does my current product regimen match my hair porosity and texture?' }
         ]
     };
@@ -2542,11 +2584,12 @@
         var timeOfDay = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 
         // The streak line only appears when the platform actually reported one.
-        var streak = state.journeyData && state.journeyData.stats
-            ? state.journeyData.stats.currentStreak : null;
-        var sub = (typeof streak === 'number' && streak > 0)
-            ? "You're on a <strong style=\"color:" + COLORS.onyx + ';">' + streak + '-day consistency streak.</strong> Let\'s keep it going.'
-            : 'Ask me anything about your hair — I read from your Hair Journey as we talk.';
+        // Hair care is weekly, so Mya speaks in weeks, and only when it's real.
+        var weeks = state.journeyData && state.journeyData.stats
+            ? state.journeyData.stats.weeksInARow : null;
+        var sub = (typeof weeks === 'number' && weeks > 1)
+            ? "You've logged <strong style=\"color:" + COLORS.onyx + ';">' + weeks + ' weeks in a row.</strong> Let\'s keep it going.'
+            : 'Ask me anything about your hair. I read from your Hair Journey as we talk.';
 
         // Banner: host can override (the WP plugin serves a local copy); falls
         // back to the public MYAVANA asset, and hides itself entirely if
@@ -2562,7 +2605,7 @@
             getMyaLogoHtml(56, 'glow'),
             '<h3 style="font-size:20px;font-weight:700;color:' + COLORS.onyx + ';margin:10px 0 6px;letter-spacing:-0.02em;">' + timeOfDay + ', ' + esc(greetingName) + '</h3>',
             '<p style="font-size:13px;color:' + COLORS.muted + ';line-height:1.55;max-width:320px;margin:0 auto 18px;">' + sub + '</p>',
-            '<div style="font-size:11px;font-weight:700;color:' + COLORS.blueberry + ';text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;">Suggested Next Steps</div>',
+            '<div style="font-size:11px;font-weight:700;color:' + COLORS.coralDark + ';text-transform:uppercase;letter-spacing:0.12em;margin-bottom:10px;">Try asking</div>',
             '</div>'
         ].join('');
 
@@ -5477,11 +5520,14 @@
                 var reader = res.body.getReader();
                 var decoder = new TextDecoder();
                 var lineBuffer = '';
+                var receivedAnything = false;
 
                 function pump() {
                     return reader.read().then(function (result) {
                         if (request.stopped) return;
                         if (result.done) {
+                            // An empty stream is a failed reply, not silence.
+                            if (!receivedAnything && !assistantBubble) throw new Error('Empty reply from chat service');
                             finishStream();
                             return;
                         }
@@ -5497,6 +5543,9 @@
                             if (line) {
                                 try {
                                     var frame = JSON.parse(line);
+                                    if ((frame.t === 'delta' && frame.text) || (frame.t === 'block' && frame.block) || (frame.t === 'action' && frame.actions)) {
+                                        receivedAnything = true;
+                                    }
                                     if (frame.t === 'delta' && frame.text) {
                                         if (statusEl) { statusEl.remove(); statusEl = null; }
                                         if (!assistantBubble) assistantBubble = appendAssistantMessage('');

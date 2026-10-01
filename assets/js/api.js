@@ -15,6 +15,29 @@ MyavanaNext.API = (function() {
     // a 401/403 there specifically means that session is gone.
     const PUBLIC_ENDPOINTS = ['auth/login', 'auth/register', 'auth/google', 'auth/forgot-password', 'auth/reset-password'];
     let sessionExpiredHandled = false;
+    const REQUEST_TIMEOUT_MS = 60000;
+    const UPLOAD_TIMEOUT_MS = 120000;
+    const READ_RETRY_DELAYS_MS = [500, 1500, 3000];
+    const OFFLINE_WAIT_MS = 10000;
+
+    // Phones resuming from the background often report offline for a moment
+    // while the radio wakes, so an offline retry waits for 'online' instead
+    // of burning its attempts on a connection that isn't back yet.
+    function waitBeforeRetry(ms) {
+        return new Promise(resolve => {
+            if (navigator.onLine !== false) {
+                window.setTimeout(resolve, ms);
+                return;
+            }
+            const done = () => {
+                window.removeEventListener('online', done);
+                window.clearTimeout(timer);
+                resolve();
+            };
+            const timer = window.setTimeout(done, OFFLINE_WAIT_MS);
+            window.addEventListener('online', done);
+        });
+    }
 
     function isPublicEndpoint(endpoint) {
         return PUBLIC_ENDPOINTS.some((p) => endpoint === p || endpoint.startsWith(p + '?'));
@@ -74,22 +97,69 @@ MyavanaNext.API = (function() {
             ...(options.headers || {})
         };
 
-        if (options.body && !(options.body instanceof FormData)) {
+        const isUpload = options.body instanceof FormData;
+        if (options.body && !isUpload) {
             headers['Content-Type'] = 'application/json';
             options.body = JSON.stringify(options.body);
         }
 
-        try {
-            const res = await fetch(url.toString(), {
-                ...options,
-                headers,
-                credentials: 'same-origin',
-            });
+        // A request that never settles would leave its view on a loading
+        // skeleton forever; abort it so the caller's error state can show.
+        const controller = new AbortController();
+        const timer = window.setTimeout(() => controller.abort(), isUpload ? UPLOAD_TIMEOUT_MS : REQUEST_TIMEOUT_MS);
 
-            const json = await res.json();
+        // Reads are safe to repeat, so any transient failure is retried
+        // quietly; only a failure that outlasts every retry reaches the view.
+        const isRead = (options.method || 'GET') === 'GET';
+        const needsSession = !isPublicEndpoint(endpoint);
+
+        try {
+            let res;
+            let json;
+            for (let attempt = 0; ; attempt++) {
+                const canRetry = isRead && attempt < READ_RETRY_DELAYS_MS.length;
+                try {
+                    res = await fetch(url.toString(), {
+                        ...options,
+                        headers,
+                        credentials: 'same-origin',
+                        signal: controller.signal,
+                    });
+                } catch (networkErr) {
+                    if (networkErr.name === 'AbortError') {
+                        throw new Error('The request took too long. Please check your connection and try again.');
+                    }
+                    if (isRead) reportFailure(endpoint, 0, attempt, networkErr.message);
+                    if (!canRetry) throw networkErr;
+                    await waitBeforeRetry(READ_RETRY_DELAYS_MS[attempt]);
+                    continue;
+                }
+
+                const raw = await res.text();
+                try {
+                    json = JSON.parse(raw);
+                } catch (parseErr) {
+                    json = null;
+                }
+
+                const failed = !res.ok || !json || json.success === false;
+                if (!failed) break;
+
+                const sessionGone = needsSession && (res.status === 401 || res.status === 403);
+                if (isRead) reportFailure(endpoint, res.status, attempt, json ? (json.code || json.message) : raw.slice(0, 300));
+                if (canRetry && !sessionGone && res.status !== 404) {
+                    await waitBeforeRetry(READ_RETRY_DELAYS_MS[attempt]);
+                    continue;
+                }
+                break;
+            }
+
+            if (!json) {
+                throw new Error('We received an unexpected response. Please try again.');
+            }
 
             if (!res.ok || json.success === false) {
-                if ((res.status === 401 || res.status === 403) && !isPublicEndpoint(endpoint)) {
+                if ((res.status === 401 || res.status === 403) && needsSession) {
                     handleSessionExpired();
                     const expiredErr = new Error('Your session has expired — please sign in again.');
                     Object.assign(expiredErr, json, { sessionExpired: true });
@@ -97,7 +167,8 @@ MyavanaNext.API = (function() {
                 }
 
                 const msg = json.message || 'An error occurred while processing your request.';
-                showToast(msg, 'error');
+                // Reads leave presentation to their view; only actions toast.
+                if (!isRead) showToast(msg, 'error');
                 // Carry the rest of the error payload (field, showForgot,
                 // attemptsRemaining, code, ...) onto the thrown Error so
                 // callers can react to it without re-parsing the response.
@@ -107,10 +178,25 @@ MyavanaNext.API = (function() {
             }
 
             return json.data;
-        } catch (err) {
-            console.error('[MYAVANA API Error]', err);
-            throw err;
+        } finally {
+            window.clearTimeout(timer);
         }
+    }
+
+    // Sends each failed attempt's real status and reason to the server log,
+    // so failures seen only on a member's device can be diagnosed.
+    const reported = new Set();
+    function reportFailure(endpoint, status, attempt, reason) {
+        const key = endpoint + '|' + status + '|' + attempt;
+        if (endpoint === 'client-log' || !getNonce() || reported.has(key) || reported.size >= 20) return;
+        reported.add(key);
+        fetch(new URL('client-log', getBaseUrl()).toString(), {
+            method: 'POST',
+            credentials: 'same-origin',
+            keepalive: true,
+            headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': getNonce() },
+            body: JSON.stringify({ endpoint, status, attempt, reason: String(reason || '').slice(0, 300), online: navigator.onLine }),
+        }).catch(() => {});
     }
 
     function showToast(message, type = 'info') {
@@ -140,7 +226,7 @@ MyavanaNext.API = (function() {
     function escapeHtml(str) {
         const div = document.createElement('div');
         div.textContent = str;
-        return div.innerHTML;
+        return div.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
     return {

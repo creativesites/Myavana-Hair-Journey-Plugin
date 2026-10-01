@@ -87,7 +87,7 @@ class Assets {
         );
 
         // View Specific Styles
-        $views = ['today', 'journey', 'routine', 'community', 'profile', 'auth'];
+        $views = ['today', 'journey', 'routine', 'community', 'profile', 'auth', 'home-timeline'];
         foreach ($views as $view) {
             wp_enqueue_style(
                 "myavana-next-view-{$view}",
@@ -168,7 +168,12 @@ class Assets {
             'myavana-onboarding-wizard',
         ], self::ver('assets/css/mobile-sheets.css'));
 
-        wp_enqueue_script('myavana-lucide', 'https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js', [], '0.469.0', true);
+        // Shared buttons, fields and selects. Last, so every screen agrees.
+        wp_enqueue_style('myavana-system', MYAVANA_NEXT_URL . 'assets/css/system.css', ['myavana-mobile-sheets'], self::ver('assets/css/system.css'));
+
+        // Self-hosted: a third-party CDN here blocks every app script after it
+        // whenever the visitor's network can't reach that CDN.
+        wp_enqueue_script('myavana-lucide', MYAVANA_NEXT_URL . 'assets/js/lib/lucide-0.469.0.min.js', [], '0.469.0', true);
         wp_enqueue_script('myavana-routines-page-redesign', MYAVANA_NEXT_URL . 'assets/js/routines-page-redesign.js', ['jquery', 'myavana-lucide'], self::ver('assets/js/routines-page-redesign.js'), true);
         wp_enqueue_script('myavana-goals-page-redesign', MYAVANA_NEXT_URL . 'assets/js/goals-page-redesign.js', ['jquery', 'myavana-lucide'], self::ver('assets/js/goals-page-redesign.js'), true);
         wp_enqueue_script('myavana-premium-goal-form', MYAVANA_NEXT_URL . 'assets/js/premium-goal-form.js', ['jquery'], self::ver('assets/js/premium-goal-form.js'), true);
@@ -201,6 +206,9 @@ class Assets {
             'api' => 'assets/js/api.js',
             'mya-widget-core' => 'assets/js/myavana-widget.js',
             'mod-mya-widget' => 'assets/js/modules/mya-widget-embed.js',
+            'mod-media' => 'assets/js/modules/media.js',
+            'mod-brand-icons' => 'assets/js/modules/brand-icons.js',
+            'mod-share' => 'assets/js/modules/share.js',
             'mod-smart-entry' => 'assets/js/modules/smart-entry.js',
             'mod-compare-slider' => 'assets/js/modules/compare-slider.js',
             'mod-today' => 'assets/js/modules/today.js',
@@ -211,6 +219,10 @@ class Assets {
             'mod-profile' => 'assets/js/modules/profile.js',
             'mod-auth' => 'assets/js/modules/auth.js',
             'mod-onboarding' => 'assets/js/modules/onboarding.js',
+            'mod-signup-welcome' => 'assets/js/modules/signup-welcome.js',
+            'mod-recap' => 'assets/js/modules/recap.js',
+            'mod-stories' => 'assets/js/modules/stories.js',
+            'mod-home-timeline' => 'assets/js/modules/home-timeline.js',
             'app' => 'assets/js/app.js',
         ];
 
@@ -255,7 +267,7 @@ class Assets {
         // (myavana_onboarding_completed, the same key the legacy
         // luxury-home banner reads).
         $showOnboardingWizard = false;
-        if ($currentUserId > 0 && FeatureFlags::isEnabled('onboarding_wizard', $currentUserId)) {
+        if ($currentUserId > 0 && LaunchScope::ONBOARDING_WIZARD_ENABLED && FeatureFlags::isEnabled('onboarding_wizard', $currentUserId)) {
             $onboardingDone = get_user_meta($currentUserId, 'myavana_onboarding_completed', true);
             if (empty($onboardingDone)) {
                 $profile = (new \Myavana\Next\Domain\Profile\ProfileRepository())->getByUserId($currentUserId);
@@ -280,7 +292,13 @@ class Assets {
             'currentUser' => $userData,
             'flags' => FeatureFlags::getAll(),
             'showOnboardingWizard' => $showOnboardingWizard,
+            'routinesEnabled' => LaunchScope::ROUTINES_ENABLED,
+            'rewardsEnabled' => LaunchScope::REWARDS_ENABLED,
+            'maxVideoBytes' => \Myavana\Next\Domain\Journal\MediaService::maxVideoBytes(),
+            'showSignupWelcome' => !$showOnboardingWizard && LaunchScope::shouldShowSignupWelcome($currentUserId),
+            'hairAiUrl' => LaunchScope::hairAiUrl(),
             'pluginUrl' => MYAVANA_NEXT_URL,
+            'homeUrl' => home_url('/'),
             'loginUrl' => wp_login_url(get_permalink()),
             'registerUrl' => wp_registration_url(),
             'googleAuthEnabled' => $googleAuth->isEnabled(),

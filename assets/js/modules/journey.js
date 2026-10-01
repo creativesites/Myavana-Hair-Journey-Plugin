@@ -20,8 +20,11 @@ MyavanaNext.Journey = (function() {
     let compareB = null;
     let shareContext = null;
     let pendingFocusEntryId = null;
+    let inFlight = null;
+    const FIRST_LOAD_RETRY_DELAYS_MS = [3000, 6000, 12000];
 
-    const TYPE_LABELS = { wash_day: 'Wash day', length_check: 'Length check', milestone: 'Milestone', setback: 'Setback', quick_checkin: 'Check-in', standard: 'Entry' };
+    const TYPE_LABELS = { wash_day: 'Wash day', length_check: 'Length check', milestone: 'Milestone', setback: 'Setback', quick_checkin: 'Check-in', standard: 'Entry', ai_analysis: 'AI analysis', progress: 'Progress', treatment: 'Treatment', style: 'Style', general: 'Entry' };
+    const typeLabel = (type) => TYPE_LABELS[type] || (type ? String(type).replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) : 'Entry');
     const MOOD_LABELS = { happy: '✨ Great', neutral: '🌿 Normal', dry: '🍂 Dry', itchy: '💆 Sensitive' };
 
     function init() {
@@ -34,16 +37,34 @@ MyavanaNext.Journey = (function() {
         bindTimelineActions();
     }
 
-    async function refresh() {
-        if (!container) return;
-        try {
-            data = await MyavanaNext.API.get('journal/workspace');
-            storyIndex = 0;
-            renderAll();
-        } catch (err) {
-            console.error('[Journey] refresh failed', err);
-            if (!err.sessionExpired) renderLoadError();
+    function refresh() {
+        if (!container) return Promise.resolve();
+        if (!inFlight) {
+            inFlight = load().finally(() => { inFlight = null; });
         }
+        return inFlight;
+    }
+
+    async function load() {
+        let fresh;
+        for (let attempt = 0; ; attempt++) {
+            try {
+                fresh = await MyavanaNext.API.get('journal/workspace');
+                break;
+            } catch (err) {
+                if (err.sessionExpired) return;
+                // Keep an already-rendered timeline rather than replacing it.
+                if (data) return;
+                if (attempt >= FIRST_LOAD_RETRY_DELAYS_MS.length) {
+                    renderLoadError();
+                    return;
+                }
+                await new Promise(resolve => window.setTimeout(resolve, FIRST_LOAD_RETRY_DELAYS_MS[attempt]));
+            }
+        }
+        data = fresh;
+        storyIndex = 0;
+        renderAll();
     }
 
     function renderLoadError() {
@@ -101,8 +122,7 @@ MyavanaNext.Journey = (function() {
     // =========================
 
     function renderHeader() {
-        const firstEntry = data.timeline.items[data.timeline.items.length - 1];
-        const dayCount = firstEntry ? Math.max(1, Math.floor((Date.now() - new Date(firstEntry.date).getTime()) / 86400000)) : 1;
+        const dayCount = data.dayCount || 1;
         const subtitle = container.querySelector('#journey-subtitle');
         if (subtitle) subtitle.textContent = `Day ${dayCount} of your journey`;
     }
@@ -113,7 +133,7 @@ MyavanaNext.Journey = (function() {
         const s = data.stats;
         el.innerHTML = [
             statCard(s.currentLength ? `${s.currentLength}"` : '—', 'Current length'),
-            statCard(`${s.careIndex !== undefined ? s.careIndex : s.healthScore}%`, 'Care consistency', true),
+            statCard(`${s.entriesThisMonth || 0}`, 'Entries this month', true),
             statCard(`${s.totalEntries}`, 'Journey entries'),
             statCard(`${s.photoCount}`, 'Photos logged'),
         ].join('');
@@ -130,10 +150,13 @@ MyavanaNext.Journey = (function() {
     function renderFilters() {
         const el = container.querySelector('#journey-filters');
         if (!el) return;
-        const filters = [
-            ['all', 'All'], ['wash_day', 'Wash day'], ['length_check', 'Length'],
-            ['milestone', 'Milestones'], ['setback', 'Setbacks'],
-        ];
+        // Only offer filters for kinds of entry she has actually logged.
+        const present = new Set((data.timeline.items || []).map((e) => e.entryType));
+        const filters = [['all', 'All']].concat([
+            ['wash_day', 'Wash days'], ['length_check', 'Length'], ['milestone', 'Milestones'],
+            ['ai_analysis', 'AI analysis'], ['setback', 'Setbacks'], ['quick_checkin', 'Check-ins'],
+        ].filter(([key]) => present.has(key)));
+        if (filters.length <= 2) { el.innerHTML = ''; return; }
         el.innerHTML = filters.map(([key, label]) => `
             <button type="button" class="myavana-entry-pill${key === activeFilter ? ' active' : ''}" data-filter="${key}">${escapeHtml(label)}</button>
         `).join('');
@@ -161,12 +184,19 @@ MyavanaNext.Journey = (function() {
 
         rail.innerHTML = groups.map((group) => `
             <div class="myavana-timeline-month">
-                <div class="myavana-timeline-month-head"><strong>${escapeHtml(group.month)}</strong><span>${escapeHtml(group.summary)}</span></div>
+                <div class="myavana-timeline-month-head"><strong>${escapeHtml(group.month)}</strong><span>${escapeHtml(group.summary)}</span>${group.monthKey && group.monthKey < new Date().toISOString().slice(0, 7) ? `<button type="button" class="myavana-timeline-recap-link" data-recap-month="${escapeHtml(group.monthKey)}">Month recap</button>` : ''}</div>
                 ${group.entries.map(renderEntryCard).join('')}
             </div>
         `).join('') + renderOriginNode();
 
         bindCardActions(rail);
+    }
+
+    // Quiet markers for things that really happened (first photo, one month
+    // in, goal reached). "Where it started" has its own node at the end.
+    function momentsFor(entry) {
+        const all = (data && data.moments && data.moments[entry.id]) || [];
+        return all.filter((m) => m.key !== 'first_entry');
     }
 
     function renderEntryCard(entry) {
@@ -181,10 +211,11 @@ MyavanaNext.Journey = (function() {
         <div class="myavana-timeline-entry">
             <div class="myavana-timeline-node"></div>
             ${entry.showGap ? `<div class="myavana-timeline-gap">${escapeHtml(entry.gap)}</div>` : ''}
-            <div class="myavana-timeline-card" data-entry-id="${entry.id}">
+            <div class="myavana-timeline-card${momentsFor(entry).length ? ' has-moment' : ''}" data-entry-id="${entry.id}">
+                ${momentsFor(entry).map((m) => `<div class="myavana-timeline-moment" data-moment="${escapeHtml(m.key)}"><span class="myavana-timeline-moment-mark" aria-hidden="true"></span>${escapeHtml(m.label)}</div>`).join('')}
                 <div class="myavana-timeline-card-head">
                     <div class="myavana-timeline-card-kicker">
-                        <strong>${escapeHtml(TYPE_LABELS[entry.entryType] || entry.entryType)}</strong>
+                        <strong>${escapeHtml(typeLabel(entry.entryType))}</strong>
                         <span>${escapeHtml(entry.displayDate || entry.date)}</span>
                     </div>
                     <div class="myavana-timeline-card-tags">${tags.map((t) => `<span>${escapeHtml(t)}</span>`).join('')}</div>
@@ -204,9 +235,13 @@ MyavanaNext.Journey = (function() {
                     // Older entries used WordPress's post-thumbnail mechanism
                     // instead of the entry_photos meta array — fall back to
                     // it so those entries still show their photo here.
-                    const cardPhotos = (entry.photos || []).length ? entry.photos : (entry.featuredImage ? [entry.featuredImage] : []);
-                    return cardPhotos.length ? `
-                <div class="myavana-timeline-card-photos">
+                    // A video-only entry's featuredImage is its poster; the
+                    // video tile already shows it.
+                    const videos = entry.videos || [];
+                    const cardPhotos = (entry.photos || []).length ? entry.photos : (entry.featuredImage && !videos.length ? [entry.featuredImage] : []);
+                    return (cardPhotos.length || videos.length) ? `
+                <div class="myavana-timeline-card-photos${videos.length ? ' has-video' : ''}">
+                    ${videos.map((v) => MyavanaNext.Media.videoTile(v)).join('')}
                     ${cardPhotos.map((p) => `<img src="${escapeHtml(p)}" alt="" loading="lazy" />`).join('')}
                 </div>` : '';
                 })()}
@@ -232,15 +267,28 @@ MyavanaNext.Journey = (function() {
         </div>`;
     }
 
+    function shortDate(value) {
+        const d = new Date(String(value || '').replace(' ', 'T'));
+        return Number.isNaN(d.getTime()) ? String(value || '') : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+
+    function formatLongDate(value) {
+        const d = new Date(String(value || '').replace(' ', 'T'));
+        return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+    }
+
     function renderOriginNode() {
         const all = data.timeline.items;
         if (!all.length) return '';
         const first = all[all.length - 1];
+        const firstDate = new Date(String(first.date).replace(' ', 'T'));
+        const firstLabel = Number.isNaN(firstDate.getTime()) ? '' : firstDate.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
         return `
         <div class="myavana-timeline-entry myavana-timeline-origin">
             <div class="myavana-timeline-node" style="background:var(--myavana-onyx);box-shadow:0 0 0 2px var(--myavana-onyx);"></div>
             <strong>Where it started</strong>
-            <h4>${escapeHtml(first.title || 'Your first entry')} · ${escapeHtml(first.displayDate || first.date)}</h4>
+            <h4>${escapeHtml(first.title || 'Your first entry')}</h4>
+            ${firstLabel ? `<span class="myavana-timeline-origin-date">${escapeHtml(firstLabel)}</span>` : ''}
             <p>${escapeHtml(first.notes || 'Everything above is what came after.')}</p>
         </div>`;
     }
@@ -283,7 +331,7 @@ MyavanaNext.Journey = (function() {
         editWrap.innerHTML = `
             <textarea class="myavana-textarea" rows="3">${escapeHtml(entry.notes || '')}</textarea>
             <div style="display:flex;gap:8px;">
-                <button type="button" class="myavana-btn myavana-btn-primary myavana-btn-sm" data-role="save">Save changes</button>
+                <button type="button" class="myavana-btn myavana-btn-primary myavana-btn-sm" data-role="save">Save</button>
                 <button type="button" class="myavana-btn myavana-btn-outline myavana-btn-sm" data-role="cancel">Cancel</button>
             </div>
         `;
@@ -323,19 +371,21 @@ MyavanaNext.Journey = (function() {
     function renderGoals() {
         const el = container.querySelector('#journey-goals-list');
         if (!el) return;
-        const goals = (data.goals || []).filter((g) => g.id || g.goal_key);
+        const goals = (data.goals || []).filter((g) => g.title || g.goal_title);
 
         if (!goals.length) {
             el.innerHTML = '<p class="myavana-entry-hint">No active goals yet.</p>';
             return;
         }
 
-        el.innerHTML = goals.map((g) => `
+        el.innerHTML = goals.map((g) => {
+            const pct = Math.max(0, Math.min(100, Math.round(Number(g.progress) || 0)));
+            return `
             <div class="myavana-journey-goal-row">
-                <div class="myavana-journey-goal-top"><span>${escapeHtml(g.title)}</span><span>${escapeHtml(g.progress || 0)}%</span></div>
-                <div class="myavana-journey-goal-bar"><div style="width:${Math.max(0, Math.min(100, g.progress || 0))}%;"></div></div>
-            </div>
-        `).join('');
+                <div class="myavana-journey-goal-top"><span>${escapeHtml(g.title)}</span><span>${pct}%</span></div>
+                <div class="myavana-journey-goal-bar"><div style="width:${pct}%;"></div></div>
+            </div>`;
+        }).join('');
     }
 
     function renderSparkline() {
@@ -363,6 +413,9 @@ MyavanaNext.Journey = (function() {
     function renderRoutines() {
         const el = container.querySelector('#journey-routines-list');
         if (!el) return;
+        const card = container.querySelector('#journey-routines-card');
+        if (card) card.style.display = data.routinesEnabled === false ? 'none' : '';
+        if (data.routinesEnabled === false) return;
         const routines = data.routines || [];
 
         if (!routines.length) {
@@ -411,8 +464,8 @@ MyavanaNext.Journey = (function() {
         container.querySelector('#story-view-entry')?.addEventListener('click', () => {
             const photo = storyPhotos()[storyIndex];
             if (!photo) return;
-            const entry = findEntryById(photo.id);
-            if (entry) openShareModal(entry, false);
+            focusEntry(photo.id);
+            window.setTimeout(applyPendingFocus, 80);
         });
         container.querySelector('#story-share')?.addEventListener('click', () => {
             const photo = storyPhotos()[storyIndex];
@@ -474,7 +527,7 @@ MyavanaNext.Journey = (function() {
         el.innerHTML = photos.map((p, i) => `
             <div class="${i === storyIndex ? 'active' : ''}" data-idx="${i}">
                 <img src="${escapeHtml(p.imageUrl)}" alt="" loading="lazy" />
-                <span>${escapeHtml(p.date)}</span>
+                <span>${escapeHtml(shortDate(p.date))}</span>
             </div>
         `).join('');
         el.querySelectorAll('[data-idx]').forEach((thumb) => {
@@ -502,8 +555,25 @@ MyavanaNext.Journey = (function() {
 
         const entry = findEntryById(photo.id);
         container.querySelector('#story-slide-bg').style.backgroundImage = `url('${photo.imageUrl}')`;
-        container.querySelector('#story-kicker').textContent = TYPE_LABELS[photo.entryType] || photo.entryType;
-        container.querySelector('#story-date').textContent = photo.date;
+        const slide = container.querySelector('#story-slide-single');
+        let play = slide.querySelector('.myavana-story-play');
+        if (photo.video && photo.video.url) {
+            if (!play) {
+                play = document.createElement('button');
+                play.type = 'button';
+                play.className = 'myavana-story-play';
+                play.setAttribute('aria-label', 'Play video');
+                play.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" fill="currentColor"/></svg>';
+                slide.appendChild(play);
+            }
+            play.setAttribute('data-play-video', photo.video.url);
+            play.setAttribute('data-poster', photo.video.poster || photo.imageUrl || '');
+            play.hidden = false;
+        } else if (play) {
+            play.hidden = true;
+        }
+        container.querySelector('#story-kicker').textContent = typeLabel(photo.entryType);
+        container.querySelector('#story-date').textContent = formatLongDate(photo.date);
 
         const moodEl = container.querySelector('#story-mood');
         if (photo.mood && MOOD_LABELS[photo.mood]) {
@@ -542,8 +612,8 @@ MyavanaNext.Journey = (function() {
         grid.innerHTML = [compareA, compareB].map((p, i) => p ? `
             <div class="myavana-journey-story-compare-pane">
                 <img src="${escapeHtml(p.imageUrl)}" alt="" />
-                <strong>${escapeHtml(p.date)}</strong>
-                <span>${i === 0 ? 'A' : 'B'} · ${escapeHtml(TYPE_LABELS[p.entryType] || p.entryType)}</span>
+                <strong>${escapeHtml(shortDate(p.date))}</strong>
+                <span>${i === 0 ? 'A' : 'B'} · ${escapeHtml(typeLabel(p.entryType))}</span>
             </div>` : '<div class="myavana-journey-story-compare-pane"></div>'
         ).join('');
     }
@@ -553,6 +623,10 @@ MyavanaNext.Journey = (function() {
     // =========================
 
     function openShareModal(entry) {
+        if (MyavanaNext.Share) {
+            MyavanaNext.Share.entry(entry);
+            return;
+        }
         shareContext = entry;
         const modal = container.querySelector('#journey-share-modal');
         if (!modal) return;
@@ -637,7 +711,7 @@ MyavanaNext.Journey = (function() {
     function escapeHtml(str) {
         const div = document.createElement('div');
         div.textContent = str == null ? '' : String(str);
-        return div.innerHTML;
+        return div.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
     return { init, refresh, focusEntry };

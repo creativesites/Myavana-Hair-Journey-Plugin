@@ -1,0 +1,612 @@
+/**
+ * MYAVANA design system: one definition of the shared controls.
+ *
+ * The app grew from several plugins, each with its own primary button, input
+ * and select. This sheet loads last and gives every screen the same set:
+ *
+ *   Primary   onyx pill, white label: the one main action in a view
+ *   Secondary white pill, hairline border, onyx label
+ *   On dark   coral pill, onyx label (primary on an onyx surface)
+ *   Fields    soft white field, hairline border, coral focus ring
+ *
+ * Coral is the accent (focus, selection, progress), never a light fill
+ * behind white text, which fails contrast and reads as disabled.
+ *
+ * @package Myavana\Next
+ */
+
+#myavana-next-root,
+.myavana-modal,
+.myavana-profile-drawer {
+    --ds-onyx: #222323;
+    --ds-onyx-hover: #363737;
+    --ds-coral: #e7a690;
+    --ds-coral-dark: #d4956f;
+    --ds-rose: #9b5a49;
+    --ds-line: #eadfd8;
+    --ds-muted: #6b6b6b;
+    --ds-field: #ffffff;
+    --ds-ring: 0 0 0 4px rgba(231, 166, 144, 0.2);
+}
+
+/* ---------------------------------------------------------------- Buttons */
+
+#myavana-next-root .myavana-btn-primary,
+#myavana-next-root .myavana-profile-widget-btn,
+body .myavana-modal .myavana-btn-primary,
+body .myavana-profile-drawer .myavana-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 24px;
+    border: 1px solid var(--ds-onyx);
+    border-radius: 9999px;
+    background: var(--ds-onyx);
+    background-image: none;
+    color: #ffffff !important;
+    font-family: Archivo, sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    box-shadow: 0 8px 20px rgba(34, 35, 35, 0.12);
+    opacity: 1;
+    cursor: pointer;
+    transition: background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+#myavana-next-root .myavana-btn-primary:hover,
+#myavana-next-root .myavana-profile-widget-btn:hover,
+body .myavana-modal .myavana-btn-primary:hover,
+body .myavana-profile-drawer .myavana-btn-primary:hover {
+    background: var(--ds-onyx-hover);
+    transform: translateY(-1px);
+    box-shadow: 0 12px 26px rgba(34, 35, 35, 0.16);
+}
+
+#myavana-next-root .myavana-btn-primary:disabled,
+body .myavana-modal .myavana-btn-primary:disabled {
+    opacity: 0.35;
+    transform: none;
+    box-shadow: none;
+    cursor: not-allowed;
+}
+
+/* Square icon companion (e.g. Saved posts next to View profile). */
+#myavana-next-root .myavana-profile-widget-btn.myavana-btn-icon {
+    flex: 0 0 44px;
+    width: 44px;
+    padding: 0;
+    border-color: var(--ds-line);
+    background: #ffffff;
+    color: var(--ds-onyx) !important;
+    box-shadow: none;
+}
+
+/* Primary on an onyx surface. */
+#myavana-next-root .myavana-community-header .myavana-btn-primary {
+    border-color: var(--ds-coral);
+    background: var(--ds-coral);
+    color: var(--ds-onyx) !important;
+}
+
+#myavana-next-root .myavana-community-header .myavana-btn-primary:hover {
+    background: #eeb8a5;
+}
+
+#myavana-next-root .myavana-btn-outline,
+#myavana-next-root .myavana-btn-secondary,
+body .myavana-modal .myavana-btn-secondary,
+body .myavana-profile-drawer .myavana-btn-secondary,
+body .myavana-profile-drawer .myavana-btn-ghost {
+    min-height: 40px;
+    border: 1px solid var(--ds-line);
+    border-radius: 9999px;
+    background: #ffffff;
+    color: var(--ds-onyx) !important;
+    box-shadow: none;
+    transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+#myavana-next-root .myavana-btn-outline:hover,
+#myavana-next-root .myavana-btn-secondary:hover,
+body .myavana-modal .myavana-btn-secondary:hover,
+body .myavana-profile-drawer .myavana-btn-secondary:hover {
+    border-color: var(--ds-coral);
+    background: #fffaf7;
+}
+
+/* Destructive stays quiet until hovered. */
+#myavana-next-root .myavana-btn-danger-outline {
+    color: #b4533f !important;
+}
+
+#myavana-next-root .myavana-btn-danger-outline:hover {
+    border-color: #e6b3a6;
+    background: #fdf1ee;
+}
+
+#myavana-next-root .myavana-btn:focus-visible,
+#myavana-next-root .myavana-btn-primary:focus-visible,
+#myavana-next-root .myavana-btn-secondary:focus-visible,
+body .myavana-modal button:focus-visible {
+    outline: none;
+    box-shadow: var(--ds-ring);
+}
+
+/* ---------------------------------------------------------------- Fields */
+
+#myavana-next-root .myavana-form-control,
+#myavana-next-root .myavana-input,
+#myavana-next-root .myavana-textarea,
+#myavana-next-root .myavana-select,
+#myavana-next-root .setting-select,
+body .myavana-modal-backdrop .myavana-input,
+body .myavana-modal-backdrop .myavana-textarea,
+body .myavana-modal-backdrop .myavana-select,
+body .myavana-profile-drawer .myavana-form-control {
+    width: 100%;
+    min-height: 44px;
+    padding: 11px 16px;
+    border: 1px solid var(--ds-line);
+    border-radius: 14px;
+    background-color: var(--ds-field);
+    color: var(--ds-onyx);
+    font: 400 15px/1.4 Archivo, sans-serif;
+    box-shadow: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+#myavana-next-root textarea.myavana-form-control,
+#myavana-next-root .myavana-textarea,
+body .myavana-profile-drawer textarea.myavana-form-control {
+    min-height: 96px;
+    resize: vertical;
+}
+
+#myavana-next-root .myavana-form-control::placeholder,
+#myavana-next-root .myavana-input::placeholder,
+#myavana-next-root .myavana-textarea::placeholder {
+    color: #a8a2a0;
+}
+
+#myavana-next-root .myavana-form-control:focus,
+body .myavana-modal-backdrop .myavana-input:focus,
+body .myavana-modal-backdrop .myavana-textarea:focus,
+#myavana-next-root .myavana-input:focus,
+#myavana-next-root .myavana-textarea:focus,
+#myavana-next-root .myavana-select:focus,
+#myavana-next-root .setting-select:focus,
+body .myavana-profile-drawer .myavana-form-control:focus {
+    outline: none;
+    border-color: var(--ds-coral);
+    box-shadow: var(--ds-ring);
+}
+
+#myavana-next-root select.myavana-form-control,
+#myavana-next-root .myavana-select,
+#myavana-next-root .setting-select,
+body .myavana-profile-drawer select.myavana-form-control {
+    -webkit-appearance: none;
+    appearance: none;
+    padding-right: 40px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239b5a49' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 16px center;
+    cursor: pointer;
+}
+
+/* Compact select inside a settings row. */
+#myavana-next-root .setting-select {
+    width: auto;
+    min-width: 150px;
+    min-height: 40px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    border-radius: 9999px;
+    font-size: 14px;
+}
+
+#myavana-next-root .myavana-form-group label,
+body .myavana-profile-drawer .myavana-form-group label {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--ds-onyx);
+    font: 600 12px/1.2 Archivo, sans-serif;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+/* Toggles use the brand coral when on. */
+#myavana-next-root .myavana-switch input:checked + .switch-slider {
+    background: var(--ds-coral);
+}
+
+/* ---------------------------------------------------------------- Chips */
+
+/* Selectable pills (focus areas, concerns): outline until chosen. */
+#myavana-next-root .concern-pill-check span {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 0 16px;
+    border: 1px solid var(--ds-line);
+    border-radius: 9999px;
+    background: #ffffff;
+    color: var(--ds-onyx);
+    font: 500 13px/1 Archivo, sans-serif;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+#myavana-next-root .concern-pill-check:hover span {
+    border-color: var(--ds-coral);
+}
+
+#myavana-next-root .concern-pill-check input:checked + span {
+    border-color: var(--ds-onyx);
+    background: var(--ds-onyx);
+    color: #ffffff;
+}
+
+/* Two fields side by side line up on their inputs, not their labels. */
+#myavana-next-root .form-row-2 {
+    align-items: end;
+}
+
+/* Choice cards: the title carries the tone; the description reads as prose. */
+#myavana-next-root .myavana-entry-type-card span,
+body .myavana-entry-modal .myavana-entry-type-card span {
+    text-transform: none !important;
+    letter-spacing: 0 !important;
+    font-weight: 400;
+    color: var(--ds-muted, #6b6b6b);
+}
+
+#myavana-next-root .setting-select,
+#myavana-next-root select.myavana-form-control {
+    color: var(--ds-onyx) !important;
+    -webkit-text-fill-color: var(--ds-onyx);
+}
+
+/* Typed text is ink, never placeholder grey. */
+body .myavana-modal-backdrop .myavana-input,
+body .myavana-modal-backdrop .myavana-textarea {
+    color: #222323 !important;
+    -webkit-text-fill-color: #222323;
+}
+
+body .myavana-modal-backdrop .myavana-input::placeholder,
+body .myavana-modal-backdrop .myavana-textarea::placeholder {
+    color: #a8a2a0 !important;
+    -webkit-text-fill-color: #a8a2a0;
+}
+
+/* Phones: date and mood stack instead of squeezing side by side. */
+@media (max-width: 640px) {
+    body .myavana-entry-modal .myavana-entry-row {
+        display: flex !important;
+        flex-direction: column;
+        gap: 0;
+    }
+
+    body .myavana-entry-modal .myavana-entry-row > .myavana-form-group {
+        flex: none !important;
+        width: 100%;
+    }
+
+    body .myavana-entry-modal .myavana-entry-pill-group {
+        flex-wrap: wrap;
+    }
+}
+
+/* ---------------------------------------------------------------- Auth */
+
+#myavana-next-root .myavana-auth-intro {
+    margin-bottom: 24px;
+    text-align: center;
+}
+
+#myavana-next-root .myavana-auth-logo {
+    display: block;
+    width: 120px;
+    height: auto;
+    margin: 0 auto 18px;
+}
+
+#myavana-next-root .myavana-auth-intro h1 {
+    margin: 0 0 8px;
+    color: var(--ds-onyx);
+    font-size: 24px;
+    line-height: 1.15;
+}
+
+#myavana-next-root .myavana-auth-intro p {
+    margin: 0 auto;
+    max-width: 32ch;
+    color: var(--ds-muted);
+    font: 400 14px/1.55 Archivo, sans-serif;
+}
+
+#myavana-next-root .myavana-auth-card .myavana-form-group {
+    margin-bottom: 16px;
+}
+
+#myavana-next-root .myavana-auth-card .myavana-label {
+    display: block;
+    margin: 0 0 8px;
+}
+
+/* The chat launcher shouldn't sit on top of the sign-up form. */
+@media (max-width: 991px) {
+    body:has(#view-auth:not([style*="none"])) .mya-launcher {
+        display: none !important;
+    }
+}
+
+/* The theme gives every input a 15px margin; spacing belongs to the group. */
+#myavana-next-root input:not([type="checkbox"]):not([type="radio"]),
+#myavana-next-root textarea,
+#myavana-next-root select,
+body .myavana-modal-backdrop input:not([type="checkbox"]):not([type="radio"]),
+body .myavana-modal-backdrop textarea,
+body .myavana-profile-drawer input,
+body .myavana-profile-drawer textarea,
+body .myavana-profile-drawer select {
+    margin-top: 0;
+    margin-bottom: 0;
+}
+
+
+
+/* Small buttons stay small, whichever variant. */
+#myavana-next-root .myavana-btn-sm,
+#myavana-next-root .myavana-btn-primary.myavana-btn-sm {
+    min-height: 36px;
+    padding: 0 16px;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+}
+
+/* Typed text is ink in every field (some themes fade textareas). */
+#myavana-next-root .myavana-form-control,
+#myavana-next-root .myavana-input,
+#myavana-next-root .myavana-textarea {
+    color: #222323 !important;
+    -webkit-text-fill-color: #222323;
+    opacity: 1;
+}
+
+#myavana-next-root .myavana-form-control::placeholder,
+#myavana-next-root .myavana-input::placeholder,
+#myavana-next-root .myavana-textarea::placeholder {
+    -webkit-text-fill-color: #a8a2a0;
+}
+
+/* ---------------------------------------------------------------- Monthly recap */
+
+.myavana-recap { position: fixed; inset: 0; z-index: 100000; display: flex; align-items: center; justify-content: center; padding: 24px; font-family: Archivo, sans-serif; }
+.myavana-recap[hidden] { display: none; }
+.myavana-recap-overlay { position: absolute; inset: 0; background: rgba(34, 35, 35, 0.5); backdrop-filter: blur(6px); }
+.myavana-recap-card { position: relative; z-index: 1; display: grid; gap: 16px; width: min(640px, 100%); max-height: calc(100vh - 48px); overflow-y: auto; padding: 32px; border-radius: 28px; background: #fdf8f5; box-shadow: 0 30px 80px rgba(34, 35, 35, 0.28); color: #222323; }
+.myavana-recap-close { position: absolute; top: 16px; right: 16px; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid #eadfd8; border-radius: 50%; background: #fff; color: #222323; cursor: pointer; }
+.myavana-recap-eyebrow { margin: 0; color: #9b5a49; font: 700 11px/1 Archivo, sans-serif; letter-spacing: 0.16em; text-transform: uppercase; }
+.myavana-recap-card h2 { margin: 0; padding-right: 48px; font-size: 28px; line-height: 1.1; }
+.myavana-recap-summary { margin: 0; color: #6b6b6b; font: 400 15px/1.55 Archivo, sans-serif; }
+.myavana-recap-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.myavana-recap-compare figure { position: relative; margin: 0; }
+.myavana-recap-compare img, .myavana-recap-single img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 18px; background: #fce5d7; }
+.myavana-recap-compare figcaption { position: absolute; left: 10px; bottom: 10px; padding: 5px 10px; border-radius: 9999px; background: rgba(255, 255, 255, 0.92); font: 700 11px/1 Archivo, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; }
+.myavana-recap-single img { aspect-ratio: 4 / 3; }
+.myavana-recap-strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.myavana-recap-strip img { flex: 0 0 72px; width: 72px; height: 72px; object-fit: cover; border-radius: 12px; }
+.myavana-recap-goals { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0; font-size: 13px; }
+.myavana-recap-goals span { width: 100%; color: #6b6b6b; font-weight: 600; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; }
+.myavana-recap-goals strong { padding: 6px 12px; border-radius: 9999px; background: #fff; border: 1px solid #eadfd8; font-weight: 600; }
+.myavana-recap-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.myavana-recap-loading { margin: 24px 0; color: #6b6b6b; text-align: center; }
+@media (max-width: 640px) {
+    .myavana-recap { align-items: flex-end; padding: 0; }
+    .myavana-recap-card { width: 100%; max-height: 92vh; padding: 24px 20px; border-radius: 24px 24px 0 0; }
+    .myavana-recap-card h2 { font-size: 22px; }
+}
+
+/* Today's recap card and the Timeline month link. */
+#view-today .myavana-today-recap[hidden] { display: none; }
+#view-today .myavana-today-recap { display: grid; gap: 8px; }
+#view-today .myavana-today-recap h3 { margin: 0; font-size: 17px; line-height: 1.25; }
+#view-today .myavana-today-recap p { margin: 0; color: #6b6b6b; font-size: 13px; }
+#view-today .myavana-today-recap-strip { display: flex; gap: 6px; }
+#view-today .myavana-today-recap-strip img { width: 52px; height: 52px; object-fit: cover; border-radius: 12px; }
+#view-today .myavana-today-recap .myavana-btn { justify-self: start; }
+#myavana-next-root .myavana-timeline-recap-link { margin-left: auto; padding: 4px 10px; border: 1px solid #eadfd8; border-radius: 9999px; background: #fff; color: #9b5a49; font: 600 11px/1 Archivo, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; }
+#myavana-next-root .myavana-timeline-recap-link:hover { border-color: #9b5a49; }
+.myavana-recap .myavana-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 22px; border-radius: 9999px; font: 700 12px/1 Archivo, sans-serif; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; box-shadow: none; }
+.myavana-recap .myavana-btn-primary { border: 1px solid #222323; background: #222323; background-image: none; color: #fff !important; }
+.myavana-recap .myavana-btn-primary:hover { background: #363737; }
+.myavana-recap .myavana-btn-primary:disabled { opacity: 0.6; cursor: default; }
+.myavana-recap .myavana-btn-outline { border: 1px solid #eadfd8; background: #fff; color: #222323 !important; }
+
+/* ---------------------------------------------------------------- Media
+   Video tiles, entry video thumbnails and the full-screen player. */
+.myavana-media-video {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--radius-md, 14px);
+    background: #222323;
+    cursor: pointer;
+    isolation: isolate;
+}
+.myavana-media-video img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
+.myavana-media-video:hover img { transform: scale(1.04); }
+.myavana-media-video::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 55%, rgba(0, 0, 0, .45)); pointer-events: none; }
+.myavana-media-video-blank { display: block; width: 100%; height: 100%; background: radial-gradient(circle at 30% 20%, #4d4747, #222323); }
+.myavana-media-play {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin: -22px 0 0 -22px;
+    border-radius: 50%;
+    color: #222323;
+    background: rgba(255, 255, 255, .92);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .25);
+    transition: transform .25s ease;
+}
+.myavana-media-play svg { margin-left: 2px; }
+.myavana-media-video:hover .myavana-media-play { transform: scale(1.08); }
+.myavana-media-duration {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    z-index: 1;
+    padding: 2px 7px;
+    border-radius: 999px;
+    color: #fff;
+    background: rgba(0, 0, 0, .55);
+    font: 600 11px/1.5 Archivo, sans-serif;
+    font-variant-numeric: tabular-nums;
+}
+#myavana-next-root .myavana-media-video .myavana-media-duration { color: #fff; letter-spacing: 0; text-transform: none; margin: 0; }
+#myavana-next-root .myavana-media-video .myavana-media-play { color: #222323; margin: -22px 0 0 -22px; }
+.myavana-timeline-card-photos.has-video .myavana-media-video:only-child { aspect-ratio: 4 / 5; max-width: 320px; }
+.myavana-latest-entry .myavana-media-video img { flex: none; width: 100%; max-width: none; height: 100%; min-height: 0; }
+.myavana-latest-entry .myavana-latest-entry-video { flex: 0 0 38%; width: 38%; max-width: 220px; min-height: 170px; aspect-ratio: auto; border-radius: 0; }
+@media (max-width: 640px) {
+    .myavana-latest-entry .myavana-latest-entry-video { width: 100%; max-width: none; min-height: 200px; }
+}
+
+/* Entry composer thumbnails */
+.myavana-entry-photo-thumb.is-video { background: #222323; }
+.myavana-entry-video-blank { display: block; width: 100%; height: 100%; background: radial-gradient(circle at 30% 20%, #4d4747, #222323); }
+.myavana-entry-video-badge {
+    position: absolute;
+    left: 6px;
+    bottom: 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    color: #fff;
+    background: rgba(0, 0, 0, .6);
+    font: 600 10.5px/1.5 Archivo, sans-serif;
+}
+.myavana-entry-video-progress {
+    position: absolute;
+    left: 50%;
+    top: calc(50% + 24px);
+    transform: translateX(-50%);
+    color: #fff;
+    font: 700 11px/1 Archivo, sans-serif;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, .5);
+}
+
+/* Story mode play button */
+.myavana-story-play {
+    position: absolute;
+    left: 24px;
+    top: 22px;
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    border: 0;
+    border-radius: 50%;
+    color: #222323;
+    background: rgba(255, 255, 255, .9);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .3);
+    cursor: pointer;
+    animation: myavanaPlayPulse 2.4s ease-in-out infinite;
+}
+.myavana-story-play svg { margin-left: 3px; }
+@keyframes myavanaPlayPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, .45), 0 10px 30px rgba(0, 0, 0, .3); } 50% { box-shadow: 0 0 0 14px rgba(255, 255, 255, 0), 0 10px 30px rgba(0, 0, 0, .3); } }
+
+/* Player */
+.myavana-media-player { position: fixed; inset: 0; z-index: 100200; display: grid; place-items: center; opacity: 0; transition: opacity .25s ease; }
+.myavana-media-player[hidden] { display: none; }
+.myavana-media-player.is-open { opacity: 1; }
+.myavana-media-player-backdrop { position: absolute; inset: 0; background: rgba(20, 20, 20, .92); backdrop-filter: blur(10px); }
+.myavana-media-player-stage { position: relative; width: min(92vw, 960px); max-height: 86vh; display: grid; place-items: center; transform: scale(.96); transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
+.myavana-media-player.is-open .myavana-media-player-stage { transform: none; }
+.myavana-media-player video { display: block; max-width: 100%; max-height: 86vh; border-radius: 18px; background: #000; box-shadow: 0 30px 80px rgba(0, 0, 0, .5); }
+.myavana-media-player-close {
+    position: absolute;
+    top: calc(16px + env(safe-area-inset-top));
+    right: 16px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 50%;
+    color: #222323;
+    background: #fff;
+    cursor: pointer;
+}
+html.myavana-media-player-open, html.myavana-media-player-open body { overflow: hidden; }
+@media (prefers-reduced-motion: reduce) {
+    .myavana-story-play { animation: none; }
+}
+
+/* ---------------------------------------------------------------- Share sheet */
+html.myavana-share-open, html.myavana-share-open body { overflow: hidden; }
+.myavana-share-sheet { position: fixed; inset: 0; z-index: 100400; display: grid; place-items: center; padding: 16px; background: rgba(34, 35, 35, .5); backdrop-filter: blur(6px); opacity: 0; transition: opacity .2s ease; }
+.myavana-share-sheet[hidden] { display: none; }
+.myavana-share-sheet.is-open { opacity: 1; }
+.myavana-share-sheet-card { width: min(520px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 20px 20px 18px; border-radius: 28px; background: #fff; box-shadow: 0 30px 90px rgba(0, 0, 0, .28); transform: translateY(12px); transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
+.myavana-share-sheet.is-open .myavana-share-sheet-card { transform: none; }
+.myavana-share-sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.myavana-share-sheet-head h2 { margin: 0; color: #222323; font-size: 19px; line-height: 1.2; }
+.myavana-share-sheet-x { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%; background: #fdf8f5; color: #222323; cursor: pointer; }
+.myavana-share-sheet-preview { display: flex; gap: 14px; align-items: flex-start; padding: 12px; margin-bottom: 16px; border: 1px solid #f1e7e1; border-radius: 20px; background: #fdf8f5; }
+.myavana-share-sheet-preview > img, .myavana-share-sheet-noimg { flex: none; width: 72px; height: 88px; border-radius: 14px; object-fit: cover; background: #fce5d7; }
+.myavana-share-sheet-noimg { display: grid; place-items: center; color: #9b5a49; font: 800 28px/1 Archivo, sans-serif; }
+.myavana-share-sheet-preview > div { flex: 1; min-width: 0; }
+.myavana-share-sheet-preview strong { display: block; margin: 2px 0 6px; color: #222323; font: 700 15px/1.3 Archivo, sans-serif; }
+.myavana-share-sheet-preview p { margin: 0; color: #5f5857; font: 400 13.5px/1.45 Archivo, sans-serif; }
+#myavana-next-root ~ .myavana-share-sheet textarea, .myavana-share-sheet-caption textarea { width: 100%; min-height: 58px; margin: 0; padding: 10px 12px; border: 1px solid #eadfd8; border-radius: 14px; background: #fff; color: #222323; -webkit-text-fill-color: #222323; font: 400 14px/1.45 Archivo, sans-serif; resize: vertical; box-sizing: border-box; }
+.myavana-share-sheet-caption textarea:focus { border-color: #e7a690; outline: none; box-shadow: 0 0 0 4px rgba(231, 166, 144, .2); }
+.myavana-share-sheet-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 6px; }
+.myavana-share-target { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 4px 0; border: 0; background: none; color: #222323; cursor: pointer; }
+.myavana-share-target:disabled { opacity: .4; cursor: default; }
+.myavana-share-target-icon { position: relative; display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; color: #fff; background: #222323; box-shadow: 0 6px 16px rgba(34, 35, 35, .12); transition: transform .2s cubic-bezier(.2, .8, .2, 1), box-shadow .2s ease; }
+.myavana-share-target:not(:disabled):hover .myavana-share-target-icon, .myavana-share-target:focus-visible .myavana-share-target-icon { transform: translateY(-3px); box-shadow: 0 12px 22px rgba(34, 35, 35, .2); }
+.myavana-share-target:focus-visible { outline: none; }
+.myavana-share-target-label { font: 600 12px/1.2 Archivo, sans-serif; text-align: center; letter-spacing: 0; text-transform: none; }
+.is-instagram .myavana-share-target-icon { background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285aeb 90%); }
+.is-facebook .myavana-share-target-icon { background: #1877f2; }
+.is-whatsapp .myavana-share-target-icon { background: #25d366; }
+.is-messenger .myavana-share-target-icon { background: linear-gradient(45deg, #0099ff, #a033ff 60%, #ff5280 90%, #ff7061); }
+.is-x .myavana-share-target-icon, .is-threads .myavana-share-target-icon { background: #000; }
+.is-pinterest .myavana-share-target-icon { background: #e60023; }
+.is-linkedin .myavana-share-target-icon { background: #0a66c2; }
+.is-sms .myavana-share-target-icon { background: #34c759; }
+.is-email .myavana-share-target-icon { background: #4d4747; }
+.is-copy .myavana-share-target-icon, .is-more .myavana-share-target-icon, .is-download .myavana-share-target-icon { background: #fdf8f5; color: #222323; box-shadow: inset 0 0 0 1px #eadfd8; }
+.is-community .myavana-share-target-icon { background: #e7a690; }
+.myavana-share-m { font: 800 22px/1 Archivo, sans-serif; font-stretch: 125%; color: #fff; }
+.myavana-share-target.is-busy .myavana-share-target-icon::after { content: ""; position: absolute; inset: -4px; border: 3px solid rgba(231, 166, 144, .35); border-top-color: #9b5a49; border-radius: 50%; animation: myavanaShareSpin .8s linear infinite; }
+.myavana-share-target.is-done .myavana-share-target-icon::after { content: "✓"; position: absolute; right: -2px; bottom: -2px; display: grid; place-items: center; width: 20px; height: 20px; border: 2px solid #fff; border-radius: 50%; background: #3f7a5c; color: #fff; font: 700 11px/1 Archivo, sans-serif; }
+@keyframes myavanaShareSpin { to { transform: rotate(360deg); } }
+.myavana-share-sheet-link { margin-top: 16px; padding: 10px 14px; border-radius: 14px; background: #fdf8f5; color: #6b6b6b; font: 500 12.5px/1.4 Archivo, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
+@media (max-width: 600px) {
+    .myavana-share-sheet { align-items: end; padding: 0; }
+    .myavana-share-sheet-card { width: 100%; border-radius: 26px 26px 0 0; padding-bottom: calc(18px + env(safe-area-inset-bottom)); max-height: 92dvh; }
+    .myavana-share-target-icon { width: 52px; height: 52px; }
+}
+@media (max-width: 340px) {
+    .myavana-share-sheet-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

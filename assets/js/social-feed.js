@@ -68,8 +68,13 @@
     /**
      * Load posts from server
      */
-    function loadPosts(append = false) {
+    // Dropped connections and gateway hiccups are retried quietly before
+    // the member sees an error.
+    const FEED_RETRY_DELAYS_MS = [500, 1500, 3000];
+
+    function loadPosts(append = false, attempt = 0) {
         if (isLoading) return;
+        let retryDelay = null;
 
         isLoading = true;
         if (!append) {
@@ -126,11 +131,20 @@
                     showError('Failed to load posts. Please try again.');
                 }
             },
-            error: function() {
+            error: function(xhr) {
+                const transient = xhr.status === 0 || [502, 503, 504].includes(xhr.status);
+                if (transient && attempt < FEED_RETRY_DELAYS_MS.length) {
+                    retryDelay = FEED_RETRY_DELAYS_MS[attempt];
+                    return;
+                }
                 showError('Network error. Please check your connection.');
             },
             complete: function() {
                 isLoading = false;
+                if (retryDelay !== null) {
+                    setTimeout(() => loadPosts(append, attempt + 1), retryDelay);
+                    return;
+                }
                 if (!append) {
                     hideLoading();
                 }
@@ -219,21 +233,29 @@
         const userReaction = post.user_reaction || null;
         const isLiked = post.is_liked || false;
         const postTitle = normalizeCommunityText(post.title || '');
-        const postContent = normalizeCommunityText(post.content || '');
+        // Entries shared before 3.2.27 had "Health Rating: 5/10 Mood: Great"
+        // bolted onto the story; it reads like form residue in a feed.
+        const postContent = normalizeCommunityText(post.content || '')
+            .replace(/\s*Health Rating:\s*\d+(?:\.\d+)?\/10\.?/gi, '')
+            .replace(/\s*Mood:\s*[\w -]{1,24}\s*$/i, '')
+            .trim();
         const hasText = postContent.trim().length > 0;
 
         // Calculate total reactions - use likes_count if reactions are not available
         const totalReactions = post.likes_count || Object.values(reactions).reduce((sum, count) => sum + count, 0);
 
+        // Videos play muted and looping while on screen (tap for sound);
+        // a shared video entry's image is its poster.
         const videoHtml = post.video_url ? `
             <div class="myavana-post-video-wrapper">
-                <video class="myavana-post-video" controls preload="metadata" playsinline>
-                    <source src="${escapeHtml(post.video_url)}">
+                <video class="myavana-post-video" controls muted loop playsinline preload="metadata" data-autoplay
+                    ${post.image_url ? `poster="${escapeHtml(post.image_url)}"` : ''}>
+                    <source src="${escapeHtml(post.video_url)}${post.image_url ? '' : '#t=0.1'}">
                 </video>
             </div>
         ` : '';
 
-        const imageHtml = post.image_url ? `
+        const imageHtml = post.image_url && !post.video_url ? `
             <div class="myavana-post-image-wrapper">
                 <img src="${escapeHtml(post.image_url)}"
                      alt="${escapeHtml(postTitle)}"
@@ -260,11 +282,12 @@
             'insightful': '💡'
         };
         // Build robust avatar fallback
-        const defaultAvatar = settings.defaultAvatarUrl || 'https://www.gravatar.com/avatar/?d=mp&s=64';
+        const defaultAvatar = monogramAvatar(post.display_name);
         const userAvatar = post.user_avatar && post.user_avatar.trim() !== '' ? post.user_avatar : defaultAvatar;
 
         let reactionCountsHtml = '';
-        if (totalReactions > 0) {
+        // One reaction type is already counted on the action button below.
+        if (totalReactions > 0 && Object.values(reactions).filter((count) => count > 0).length > 1) {
             const reactionItems = Object.entries(reactions)
                 .filter(([type, count]) => count > 0)
                 .map(([type, count]) => `
@@ -306,6 +329,9 @@
                     <div class="myavana-post-header-meta">
                         <span class="myavana-post-type-badge">${typeLabels[post.post_type] || 'General'}</span>
                         ${post.user_id == settings.userId ? `
+                            <button type="button" class="myavana-post-more-btn" aria-label="Post options" aria-expanded="false">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg>
+                            </button>
                             <div class="myavana-post-actions-menu">
                                 <button class="myavana-ci-pin-btn ${post.is_pinned ? 'pinned' : ''}" data-post-id="${post.id}" title="${post.is_pinned ? 'Unpin post' : 'Pin post'}">
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="${post.is_pinned ? 'var(--myavana-coral)' : 'none'}" stroke="currentColor" stroke-width="2">
@@ -410,11 +436,22 @@
         $('.myavana-filter-btn').on('click', function() {
             const filter = $(this).data('filter');
 
-            if (filter === currentFilter) return;
+            // Stories is its own view, not a feed filter.
+            if (filter === 'stories') {
+                $('.myavana-filter-btn').removeClass('active');
+                $(this).addClass('active');
+                if (window.MyavanaNext && MyavanaNext.Stories) MyavanaNext.Stories.showTab(true);
+                return;
+            }
+            const leavingStories = $('.myavana-feed-content').hasClass('is-stories-tab');
+            if (window.MyavanaNext && MyavanaNext.Stories) MyavanaNext.Stories.showTab(false);
+
+            if (filter === currentFilter && !leavingStories) return;
 
             // Update UI
             $('.myavana-filter-btn').removeClass('active');
             $(this).addClass('active');
+            if (filter === currentFilter) return;
 
             // Update state and reload
             currentFilter = filter;
@@ -495,6 +532,13 @@
             if (event.key === 'Enter') {
                 event.preventDefault();
                 $('#myavana-community-search-btn').trigger('click');
+            }
+        });
+
+        // The native clear (x) on a search field fires "search" with an empty value.
+        $('#myavana-community-search-input').on('search', function() {
+            if (!String($(this).val() || '').trim()) {
+                $('#myavana-community-search-clear-btn').trigger('click');
             }
         });
 
@@ -990,12 +1034,31 @@
                 formData.append('video', selectedVideoInput.files[0]);
             }
 
+            const $submitBtn = $form.find('[type="submit"]').first();
+            const submitLabel = $submitBtn.text();
+            $submitBtn.prop('disabled', true).text(hasVideoFile ? 'Uploading 0%' : 'Posting…');
+
             $.ajax({
                 url: settings.ajaxUrl,
                 method: 'POST',
                 data: formData,
                 processData: false,
                 contentType: false,
+                xhr: function() {
+                    const xhr = new window.XMLHttpRequest();
+                    if (hasVideoFile && xhr.upload) {
+                        xhr.upload.addEventListener('progress', function(ev) {
+                            if (ev.lengthComputable) {
+                                const pct = Math.round((ev.loaded / ev.total) * 100);
+                                $submitBtn.text(pct < 100 ? `Uploading ${pct}%` : 'Posting…');
+                            }
+                        });
+                    }
+                    return xhr;
+                },
+                complete: function() {
+                    $submitBtn.prop('disabled', false).text(submitLabel);
+                },
                 success: function(response) {
                     if (response.success) {
                         // Close modal
@@ -1012,8 +1075,10 @@
                         showNotification(response.data || 'Failed to create post', 'error');
                     }
                 },
-                error: function() {
-                    showNotification('Network error. Please try again.', 'error');
+                error: function(xhr) {
+                    showNotification(xhr && xhr.status === 413
+                        ? 'That video is larger than the site accepts. Try a shorter clip.'
+                        : 'Network error. Please try again.', 'error');
                 }
             });
         });
@@ -1426,16 +1491,34 @@
         e.preventDefault();
         const postId = $(this).data('post-id');
         const $postCard = $(this).closest('.myavana-post-card');
-        const title = $postCard.find('.myavana-post-title').text();
-        const content = $postCard.find('.myavana-post-text').text();
+        const title = $postCard.find('.myavana-post-title').first().text().trim();
+        const content = $postCard.find('.myavana-post-text').first().text().trim();
+        const $video = $postCard.find('.myavana-post-video').first();
+        const image = $postCard.find('.myavana-post-image').first().attr('src') || $video.attr('poster') || '';
+        const video = $video.length ? String($video.find('source').attr('src') || $video.attr('src') || '').replace(/#t=[\d.]+$/, '') : '';
 
-        openShareModal(postId, title, content);
+        openShareModal(postId, title, content, image, video);
     });
 
     /**
-     * Open share modal
+     * Share a post: the site-wide share sheet (brand icons, preview links).
      */
-    function openShareModal(postId, title, description) {
+    function openShareModal(postId, title, description, image, video) {
+        if (window.MyavanaNext && MyavanaNext.Share) {
+            MyavanaNext.Share.post({
+                id: postId,
+                title: title || 'A hair journey on MYAVANA',
+                text: description || '',
+                image: image || '',
+                video: video || '',
+                onShare: (platform) => trackShare(postId, platform),
+            });
+            return;
+        }
+        legacyShareModal(postId, title, description);
+    }
+
+    function legacyShareModal(postId, title, description) {
         const shareUrl = window.location.origin + window.location.pathname + '?post=' + postId;
 
         // Try native Web Share API first (mobile browsers)
@@ -3222,73 +3305,46 @@
                     <div class="myavana-upm-journey">
                         <div class="myavana-upm-journey-stats">
                             <div class="myavana-upm-journey-stat">
-                                <span class="myavana-upm-journey-label">Total Entries</span>
                                 <span class="myavana-upm-journey-value">${journeyStats.total_entries || 0}</span>
+                                <span class="myavana-upm-journey-label">Entries</span>
                             </div>
                             <div class="myavana-upm-journey-stat">
-                                <span class="myavana-upm-journey-label">Journey Started</span>
-                                <span class="myavana-upm-journey-value">${escapeHtml(journeyStats.journey_start || 'Recently')}</span>
-                            </div>
-                            <div class="myavana-upm-journey-stat">
-                                <span class="myavana-upm-journey-label">Entries (30 days)</span>
                                 <span class="myavana-upm-journey-value">${journeyStats.entries_last_30_days || 0}</span>
+                                <span class="myavana-upm-journey-label">Last 30 days</span>
                             </div>
                             <div class="myavana-upm-journey-stat">
-                                <span class="myavana-upm-journey-label">Avg Health</span>
-                                <span class="myavana-upm-journey-value">${escapeHtml(avgHealthValue)}</span>
-                            </div>
-                            <div class="myavana-upm-journey-stat">
-                                <span class="myavana-upm-journey-label">Goals</span>
-                                <span class="myavana-upm-journey-value">${journeyStats.goals_count || 0}</span>
-                            </div>
-                            <div class="myavana-upm-journey-stat">
-                                <span class="myavana-upm-journey-label">Routine Steps</span>
-                                <span class="myavana-upm-journey-value">${journeyStats.routine_steps_count || 0}</span>
+                                <span class="myavana-upm-journey-value">${escapeHtml(journeyStats.journey_start || 'Recently')}</span>
+                                <span class="myavana-upm-journey-label">Started</span>
                             </div>
                         </div>
 
                         <div class="myavana-upm-journey-preview-grid">
                             <section class="myavana-upm-journey-panel">
-                                <h4>Recent Entries</h4>
+                                <h4>Shared moments</h4>
                                 ${entryPreview.length ? `
                                     <ul class="myavana-upm-journey-list">
                                         ${entryPreview.map((entry) => `
                                             <li>
-                                                <span class="myavana-upm-journey-item-title">${escapeHtml(entry.title || 'Hair Entry')}</span>
-                                                <span class="myavana-upm-journey-item-meta">${escapeHtml(entry.date || '')}${entry.health_rating ? ` • Health ${escapeHtml(entry.health_rating)}/10` : ''}</span>
+                                                <span class="myavana-upm-journey-item-title">${escapeHtml(entry.title || 'Hair update')}</span>
+                                                <span class="myavana-upm-journey-item-meta">${escapeHtml(entry.date || '')}</span>
                                             </li>
                                         `).join('')}
                                     </ul>
-                                ` : '<div class="myavana-upm-empty-inline">No entries yet.</div>'}
+                                ` : '<div class="myavana-upm-empty-inline">Nothing shared from the journey yet.</div>'}
                             </section>
 
+                            ${isOwnProfile && goalsPreview.length ? `
                             <section class="myavana-upm-journey-panel">
-                                <h4>Active Goals</h4>
-                                ${goalsPreview.length ? `
-                                    <ul class="myavana-upm-journey-list">
-                                        ${goalsPreview.map((goal) => `
-                                            <li>
-                                                <span class="myavana-upm-journey-item-title">${escapeHtml(goal.title || 'Hair Goal')}</span>
-                                                <span class="myavana-upm-journey-item-meta">${escapeHtml(String(goal.progress || 0))}% complete${goal.target_date ? ` • Target ${escapeHtml(goal.target_date)}` : ''}</span>
-                                            </li>
-                                        `).join('')}
-                                    </ul>
-                                ` : '<div class="myavana-upm-empty-inline">No goals shared yet.</div>'}
-                            </section>
-
-                            <section class="myavana-upm-journey-panel">
-                                <h4>Routine Snapshot</h4>
-                                ${routinePreview.length ? `
-                                    <ul class="myavana-upm-journey-list">
-                                        ${routinePreview.map((step) => `
-                                            <li>
-                                                <span class="myavana-upm-journey-item-title">${escapeHtml(step.name || 'Routine Step')}</span>
-                                                <span class="myavana-upm-journey-item-meta">${escapeHtml(step.frequency || 'daily')}</span>
-                                            </li>
-                                        `).join('')}
-                                    </ul>
-                                ` : '<div class="myavana-upm-empty-inline">No routine steps yet.</div>'}
-                            </section>
+                                <h4>Your goals</h4>
+                                <ul class="myavana-upm-journey-list">
+                                    ${goalsPreview.map((goal) => `
+                                        <li>
+                                            <span class="myavana-upm-journey-item-title">${escapeHtml(goal.title || 'Hair goal')}</span>
+                                            <span class="myavana-upm-journey-item-meta">${escapeHtml(String(goal.progress || 0))}%</span>
+                                        </li>
+                                    `).join('')}
+                                </ul>
+                            </section>` : ''}
                         </div>
                     </div>
                 </div>
@@ -3762,14 +3818,24 @@
         return normalized.replace(/\\(?=['"&])/g, '');
     }
 
+    /** A coral monogram for members without a photo (or when it fails to load). */
+    function monogramAvatar(name) {
+        const letter = (String(name || 'M').trim().charAt(0) || 'M').toUpperCase().replace(/[^A-Z0-9]/, 'M');
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="#fce5d7"/><text x="60" y="60" dy=".35em" text-anchor="middle" font-family="Archivo, Helvetica, Arial, sans-serif" font-size="52" font-weight="700" fill="#9b5a49">${letter}</text></svg>`;
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
     function parseTextWithMentionsAndHashtags(text) {
         if (!text) return '';
 
         // Parse @mentions
-        text = text.replace(/@(\w+)/g, '<span class="myavana-mention">@$1</span>');
+        // (Not inside emails.)
+        text = text.replace(/(^|[^\w.])@(\w+)/g, '$1<span class="myavana-mention">@$2</span>');
 
-        // Parse #hashtags
-        text = text.replace(/#(\w+)/g, '<span class="myavana-hashtag" data-hashtag="$1">#$1</span>');
+        // Parse #hashtags. The text is already HTML-escaped, so an apostrophe
+        // is "&#039;" here: a tag must start with a letter and not follow "&",
+        // or every "Women's" grew a "#039" hashtag.
+        text = text.replace(/(^|[^&\w])#([A-Za-z][\w]*)/g, '$1<span class="myavana-hashtag" data-hashtag="$2">#$2</span>');
 
         // Parse simple formatting (bold, italic)
         text = text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
@@ -4119,3 +4185,32 @@
     });
 
 })(jQuery);
+
+// Small screens: the owner's pin / edit / delete sit behind one "⋯" button.
+(function() {
+    'use strict';
+    function closeAll(except) {
+        document.querySelectorAll('.myavana-post-header-meta.is-open').forEach((m) => {
+            if (m === except) return;
+            m.classList.remove('is-open');
+            m.querySelector('.myavana-post-more-btn')?.setAttribute('aria-expanded', 'false');
+        });
+    }
+    document.addEventListener('click', (e) => {
+        const more = e.target.closest('.myavana-post-more-btn');
+        if (more) {
+            e.preventDefault();
+            const meta = more.closest('.myavana-post-header-meta');
+            closeAll(meta);
+            const open = meta.classList.toggle('is-open');
+            more.setAttribute('aria-expanded', String(open));
+            return;
+        }
+        if (e.target.closest('.myavana-post-actions-menu button')) {
+            setTimeout(() => closeAll(null), 0);
+            return;
+        }
+        closeAll(null);
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(null); });
+})();

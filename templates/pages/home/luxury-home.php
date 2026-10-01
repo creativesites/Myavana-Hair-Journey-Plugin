@@ -74,11 +74,14 @@ function myavana_luxury_home_view() {
             $goals_raw = [];
         }
 
+        $seen_goal_titles = [];
         foreach ($goals_raw as $goal) {
             $title = trim((string) ($goal['title'] ?? ($goal['goal_title'] ?? '')));
-            if ($title === '') {
+            // One per title: double-submitted goal forms left duplicates.
+            if ($title === '' || isset($seen_goal_titles[strtolower($title)])) {
                 continue;
             }
+            $seen_goal_titles[strtolower($title)] = true;
 
             $progress = max(0, min(100, intval($goal['progress'] ?? ($goal['progress_percent'] ?? 0))));
             $status = strtolower(trim((string) ($goal['status'] ?? 'active')));
@@ -166,6 +169,7 @@ function myavana_luxury_home_view() {
             'entries' => $entries_count ?: 0,
             'days_active' => $days_active ?: 0,
             'streak' => $entry_streak,
+            'weeks_in_a_row' => (int) ((new \Myavana\Next\Domain\Rewards\GamificationRepository())->getStats($current_user->ID)['weeksInARow'] ?? 0),
             'is_new_user' => $is_new_user,
             'show_onboarding' => $show_onboarding,
             'onboarding_completed' => ($onboarding_completed === 'completed') ? true : false,
@@ -241,10 +245,10 @@ function myavana_luxury_home_view() {
     wp_localize_script('myavana-luxury-home', 'myavanaLuxuryData', [
         'ajaxUrl' => admin_url('admin-ajax.php'),
         'nonce' => wp_create_nonce('myavana_nonce'),
-        'aiToolUrl' => get_option('myavana_next_hair_analysis_url', '#routine'),
+        'aiToolUrl' => \Myavana\Next\Core\LaunchScope::hairAiUrl(),
         'isLoggedIn' => $is_logged_in,
         'currentUserId' => $is_logged_in ? $current_user->ID : 0,
-        'currentUserName' => $is_logged_in ? $current_user->display_name : '',
+        'currentUserName' => $is_logged_in ? \Myavana\Next\Core\MemberName::forUser($current_user) : '',
         'userStats' => $user_stats,
         'isNewUser' => $is_new_user,
         'showOnboarding' => $is_logged_in && isset($show_onboarding) ? $show_onboarding : false
@@ -275,11 +279,11 @@ function myavana_luxury_home_view() {
                         </p>
                         <div class="myavana-luxury-hero-actions">
                             <a href="#auth" data-open-auth="signup" class="myavana-luxury-btn-primary">
-                                <i class="fas fa-sparkles"></i>
+                                <i data-lucide="sparkles" aria-hidden="true"></i>
                                 Start Your Journey
                             </a>
                             <button type="button" class="myavana-luxury-btn-secondary" onclick="scrollToSection('features')">
-                                <i class="fas fa-play"></i>
+                                <i data-lucide="play" aria-hidden="true"></i>
                                 See How It Works
                             </button>
                         </div>
@@ -312,7 +316,7 @@ function myavana_luxury_home_view() {
                         <?php if ($is_new_user && $user_stats['entries'] == 0): ?>
                             <!-- New User with No Entries -->
                             <div class="myavana-luxury-hero-badge">
-                                Welcome to MYAVANA, <?php echo esc_html($current_user->display_name); ?></div>
+                                Welcome to MYAVANA, <?php echo esc_html(\Myavana\Next\Core\MemberName::forUser($current_user)); ?></div>
                             <h1 class="myavana-luxury-hero-title">
                                 Let's Start Your<br>
                                 <span class="gradient-text">Hair Journey</span>
@@ -326,22 +330,21 @@ function myavana_luxury_home_view() {
                             </p>
                             <div class="myavana-luxury-hero-actions">
                                 <!-- <button class="myavana-luxury-btn-primary" onclick="MyavanaLuxuryHomepage.startOnboarding()">
-                                    <i class="fas fa-rocket"></i>
+                                    <i data-lucide="rocket" aria-hidden="true"></i>
                                     Start My Journey
                                 </button> -->
                                 <a class="myavana-luxury-btn-primary" href="#today" data-tab="today" data-home-nav>
-                                    <i class="fas fa-rocket"></i>
+                                    <i data-lucide="rocket" aria-hidden="true"></i>
                                     Start My Journey
                                 </a> 
                                 <!-- <button class="myavana-luxury-btn-secondary" onclick="showMyavanaModal('new-entry')">
-                                    <i class="fas fa-camera"></i>
-                                    Quick Entry
+                                                                        Quick Entry
                                 </button> -->
                             </div>
                         <?php else: ?>
                             <!-- Existing User -->
                             <div class="myavana-luxury-hero-badge">
-                                Welcome back, <?php echo esc_html($current_user->display_name); ?>
+                                Welcome back, <?php echo esc_html(\Myavana\Next\Core\MemberName::forUser($current_user)); ?>
                             </div>
                             <h1 class="myavana-luxury-hero-title">
                                 Your Hair<br>
@@ -359,26 +362,20 @@ function myavana_luxury_home_view() {
                                 ?>
                             </h2>
                             <p class="myavana-luxury-hero-description">
-                                <?php if ($user_profile && isset($user_profile->hair_health_rating)): ?>
-                                    Your current hair health score: <strong><?php echo esc_html(number_format_i18n((float) $user_profile->hair_health_rating, 1)); ?>/10</strong>,
-                                    with <strong><?php echo esc_html($user_stats['active_goals']); ?></strong> active goals and
-                                    <strong><?php echo esc_html($user_stats['current_routines']); ?></strong> current routines.
-                                    <br>Keep building consistency so your timeline can surface stronger patterns and insights.
-                                <?php else: ?>
-                                    You have <strong><?php echo esc_html($user_stats['entries']); ?></strong> entries,
+                                <?php if (false): ?>
+                                    You have <strong><?php echo esc_html($user_stats['entries']); ?></strong> entries<?php if (\Myavana\Next\Core\LaunchScope::ROUTINES_ENABLED): ?>,
                                     <strong><?php echo esc_html($user_stats['active_goals']); ?></strong> active goals,
-                                    and <strong><?php echo esc_html($user_stats['current_routines']); ?></strong> routines in motion.
+                                    and <strong><?php echo esc_html($user_stats['current_routines']); ?></strong> routines in motion<?php else: ?>
+                                    and <strong><?php echo esc_html($user_stats['active_goals']); ?></strong> active goals<?php endif; ?>.
                                     <br>Keep documenting your progress to turn daily care into visible transformation.
                                 <?php endif; ?>
                             </p>
                             <div class="myavana-luxury-hero-actions">
                                 <a class="myavana-luxury-btn-primary" href="<?php echo esc_url($home_urls['timeline']); ?>" data-tab="journey" data-home-nav>
-                                    <i class="fas fa-camera"></i>
-                                    My Hair Timeline
+                                                                        My Hair Timeline
                                 </a>
                                 <button type="button" class="myavana-luxury-btn-secondary btn-open-mya" data-action="open-mya-chat">
-                                    <i class="fas fa-comment-dots"></i>
-                                    Chat with Mya
+                                                                        Chat with Mya
                                 </button>
                             </div>
                         <?php endif; ?>
@@ -392,8 +389,13 @@ function myavana_luxury_home_view() {
                                 <span class="myavana-luxury-stat-label">Entries</span>
                             </div>
                             <div class="myavana-luxury-stat">
-                                <span class="myavana-luxury-stat-number"><?php echo $user_stats['streak']; ?></span>
-                                <span class="myavana-luxury-stat-label">Day Streak</span>
+                                <?php if ((int) $user_stats['weeks_in_a_row'] > 1) : ?>
+                                <span class="myavana-luxury-stat-number"><?php echo (int) $user_stats['weeks_in_a_row']; ?></span>
+                                <span class="myavana-luxury-stat-label">Weeks in a Row</span>
+                                <?php else : ?>
+                                <span class="myavana-luxury-stat-number"><?php echo (int) $user_stats['entries_this_month']; ?></span>
+                                <span class="myavana-luxury-stat-label">This Month</span>
+                                <?php endif; ?>
                             </div>
                             <div class="myavana-luxury-stat">
                                 <span class="myavana-luxury-stat-number"><?php echo $user_stats['active_goals']; ?></span>
@@ -405,25 +407,37 @@ function myavana_luxury_home_view() {
                         <div class="myavana-luxury-quick-dashboard">
                             <a class="quick-action-card" href="<?php echo esc_url($home_urls['timeline']); ?>" data-tab="journey" data-home-nav>
                                 <div class="action-icon">
-                                    <i class="fas fa-timeline"></i>
+                                    <i data-lucide="images" aria-hidden="true"></i>
                                 </div>
                                 <div class="action-content">
                                     <h4>Timeline</h4>
                                     <p>Review your latest entries</p>
                                 </div>
                             </a>
+                            <?php if (\Myavana\Next\Core\LaunchScope::ROUTINES_ENABLED): ?>
                             <a class="quick-action-card" href="<?php echo esc_url($home_urls['routines']); ?>" data-tab="routine" data-routine-panel="routine" data-home-nav>
                                 <div class="action-icon">
-                                    <i class="fas fa-repeat"></i>
+                                    <i data-lucide="repeat" aria-hidden="true"></i>
                                 </div>
                                 <div class="action-content">
                                     <h4>Routines</h4>
                                     <p>Stay consistent with your plan</p>
                                 </div>
                             </a>
+                            <?php else: ?>
+                            <a class="quick-action-card" href="<?php echo esc_url(\Myavana\Next\Core\LaunchScope::hairAiUrl()); ?>" target="_blank" rel="noopener noreferrer">
+                                <div class="action-icon">
+                                    <i data-lucide="sparkles" aria-hidden="true"></i>
+                                </div>
+                                <div class="action-content">
+                                    <h4>HairAI Analysis</h4>
+                                    <p>Subscribe to HairAI for your personalized analysis</p>
+                                </div>
+                            </a>
+                            <?php endif; ?>
                             <a class="quick-action-card" href="<?php echo esc_url($home_urls['goals']); ?>" data-tab="routine" data-routine-panel="goals" data-home-nav>
                                 <div class="action-icon">
-                                    <i class="fas fa-bullseye"></i>
+                                    <i data-lucide="target" aria-hidden="true"></i>
                                 </div>
                                 <div class="action-content">
                                     <h4>Goals</h4>
@@ -436,6 +450,38 @@ function myavana_luxury_home_view() {
             </div>
         </section>
 
+        <?php
+        $strand_service = new \Myavana\Next\Application\HomeTimelineService();
+        $strand = $is_logged_in ? $strand_service->forUser(get_current_user_id()) : $strand_service->forVisitors();
+        if ($is_logged_in || !empty($strand['items'])) :
+            $strand_member = $strand['mode'] === 'member';
+        ?>
+        <section class="myavana-strand<?php echo $strand_member ? '' : ' is-community'; ?>" data-home-timeline aria-labelledby="myavana-strand-title">
+            <div class="myavana-strand-inner">
+                <header class="myavana-strand-head">
+                    <div>
+                        <p class="myavana-strand-eyebrow"><?php echo $strand_member ? esc_html__('Your hair journey', 'myavana-hair-journey-next') : esc_html__('Real journeys from the community', 'myavana-hair-journey-next'); ?></p>
+                        <h2 id="myavana-strand-title"><?php esc_html_e('Every moment,', 'myavana-hair-journey-next'); ?> <em><?php esc_html_e('strand by strand', 'myavana-hair-journey-next'); ?></em></h2>
+                        <p class="myavana-strand-lede"><?php echo $strand_member
+                            ? esc_html__('Your photos and videos on one living timeline. Drag, swipe or scrub the dates to travel through it.', 'myavana-hair-journey-next')
+                            : esc_html__('Photos and clips members shared this month. Drag, swipe or scrub the dates to travel through them.', 'myavana-hair-journey-next'); ?></p>
+                    </div>
+                    <div class="myavana-strand-controls" role="group" aria-label="<?php esc_attr_e('Timeline controls', 'myavana-hair-journey-next'); ?>">
+                        <button type="button" class="myavana-strand-btn" data-strand="prev" aria-label="<?php esc_attr_e('Earlier moment', 'myavana-hair-journey-next'); ?>"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+                        <button type="button" class="myavana-strand-btn is-play" data-strand="play" aria-label="<?php esc_attr_e('Play the journey', 'myavana-hair-journey-next'); ?>"><svg class="i-play" width="16" height="16" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" fill="currentColor"/></svg><svg class="i-pause" width="16" height="16" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg><span><?php esc_html_e('Play', 'myavana-hair-journey-next'); ?></span></button>
+                        <button type="button" class="myavana-strand-btn" data-strand="next" aria-label="<?php esc_attr_e('Later moment', 'myavana-hair-journey-next'); ?>"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+                    </div>
+                </header>
+                <div class="myavana-strand-stage" data-strand-stage tabindex="0" aria-roledescription="<?php esc_attr_e('interactive timeline', 'myavana-hair-journey-next'); ?>" aria-label="<?php esc_attr_e('Journey timeline. Use the arrow keys to move through moments and Enter to open one.', 'myavana-hair-journey-next'); ?>">
+                    <div class="myavana-strand-loading" aria-hidden="true"><span></span><span></span><span></span></div>
+                </div>
+                <div class="myavana-strand-focus" data-strand-focus aria-live="polite"></div>
+                <div class="myavana-strand-ruler" data-strand-ruler></div>
+            </div>
+            <script type="application/json" data-strand-data><?php echo wp_json_encode($strand, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?></script>
+        </section>
+        <?php endif; ?>
+
         <?php if ($is_logged_in): ?>
             <section class="myavana-luxury-member-hub" id="member-hub">
                 <div class="myavana-luxury-member-hub-container">
@@ -446,32 +492,30 @@ function myavana_luxury_home_view() {
                                 <h2 class="myavana-luxury-member-title">A calm view of what moves your journey forward today.</h2>
                             </div>
                             <p class="myavana-luxury-member-description">
-                                You logged <strong><?php echo esc_html($user_stats['entries_this_month']); ?></strong> entries in the last 30 days,
-                                completed <strong><?php echo esc_html($user_stats['completed_today']); ?></strong> routines today,
-                                and have <strong><?php echo esc_html($completed_goals); ?></strong> goals already completed.
+                                You logged <strong><?php echo esc_html($user_stats['entries_this_month']); ?></strong> <?php echo esc_html(_n('entry', 'entries', (int) $user_stats['entries_this_month'], 'myavana-hair-journey-next')); ?> in the last 30 days<?php if ($completed_goals > 0) : ?>
+                                and have reached <strong><?php echo esc_html($completed_goals); ?></strong> <?php echo esc_html(_n('goal', 'goals', (int) $completed_goals, 'myavana-hair-journey-next')); ?><?php endif; ?>.
+                                One small update a week is enough to see your hair's story take shape.
                             </p>
                             <div class="myavana-luxury-member-metrics">
                                 <div class="myavana-luxury-member-metric">
-                                    <span class="value"><?php echo esc_html($health_score_label); ?></span>
-                                    <span class="label">Hair Health</span>
+                                    <span class="value"><?php echo esc_html($user_stats['entries']); ?></span>
+                                    <span class="label">Entries</span>
                                 </div>
                                 <div class="myavana-luxury-member-metric">
                                     <span class="value"><?php echo esc_html($user_stats['days_active']); ?></span>
-                                    <span class="label">Active Days</span>
+                                    <span class="label">Days In</span>
                                 </div>
                                 <div class="myavana-luxury-member-metric">
-                                    <span class="value"><?php echo esc_html($routine_completion_ratio); ?>%</span>
-                                    <span class="label">Routine Pace</span>
+                                    <span class="value"><?php echo esc_html($user_stats['active_goals']); ?></span>
+                                    <span class="label">Goals</span>
                                 </div>
                             </div>
                             <div class="myavana-luxury-member-actions">
                                 <a class="myavana-luxury-btn-primary" href="<?php echo esc_url($home_urls['community']); ?>" data-tab="community" data-home-nav>
-                                    <i class="fas fa-users"></i>
-                                    Community
+                                                                        Community
                                 </a>
                                 <a class="myavana-luxury-btn-secondary" href="<?php echo esc_url($home_urls['insights']); ?>" data-tab="journey" data-home-nav>
-                                    <i class="fas fa-chart-line"></i>
-                                    Hair Insights
+                                    My Timeline
                                 </a>
                             </div>
                         </article>
@@ -509,7 +553,7 @@ function myavana_luxury_home_view() {
                             <?php else: ?>
                                 <div class="myavana-luxury-member-empty">
                                     <h4>No active goals yet</h4>
-                                    <p>Create a goal so your timeline and routines have a clear target to work toward.</p>
+                                    <p>Name what you want for your hair, and your timeline gets a direction.</p>
                                 </div>
                             <?php endif; ?>
 
@@ -518,6 +562,7 @@ function myavana_luxury_home_view() {
                             </div>
                         </article>
 
+                        <?php if (\Myavana\Next\Core\LaunchScope::ROUTINES_ENABLED): ?>
                         <article class="myavana-luxury-member-card">
                             <div class="myavana-luxury-member-card-head">
                                 <div>
@@ -561,6 +606,7 @@ function myavana_luxury_home_view() {
                                 <a class="myavana-luxury-btn-secondary" href="<?php echo esc_url($home_urls['routines']); ?>" data-tab="routine" data-routine-panel="routine" data-home-nav>Add Routine</a>
                             </div>
                         </article>
+                        <?php endif; ?>
                     </div>
                 </div>
             </section>
@@ -587,21 +633,21 @@ function myavana_luxury_home_view() {
                     <div class="myavana-luxury-features-grid">
                         <div class="myavana-luxury-feature-card">
                             <div class="myavana-luxury-feature-icon">
-                                <i class="fas fa-magic"></i>
+                                <i data-lucide="sparkles" aria-hidden="true"></i>
                             </div>
                             <h3 class="myavana-luxury-feature-title">AI Hair Analysis</h3>
                             <p class="myavana-luxury-feature-description">
                                 Get instant, professional-grade analysis of your hair health, texture, and needs
                                 using our advanced AI vision technology.
                             </p>
-                            <a href="#auth" class="myavana-luxury-feature-link" data-open-auth="signup">
-                                Try Analysis <i class="fas fa-arrow-right"></i>
+                            <a href="<?php echo esc_url(\Myavana\Next\Core\LaunchScope::hairAiUrl()); ?>" class="myavana-luxury-feature-link" target="_blank" rel="noopener noreferrer">
+                                Subscribe to HairAI <i data-lucide="arrow-right" aria-hidden="true"></i>
                             </a>
                         </div>
 
                         <div class="myavana-luxury-feature-card">
                             <div class="myavana-luxury-feature-icon">
-                                <i class="fas fa-calendar-check"></i>
+                                <i data-lucide="calendar-check" aria-hidden="true"></i>
                             </div>
                             <h3 class="myavana-luxury-feature-title">Journey Tracking</h3>
                             <p class="myavana-luxury-feature-description">
@@ -609,13 +655,13 @@ function myavana_luxury_home_view() {
                                 See your beautiful journey unfold over time.
                             </p>
                             <a href="#auth" class="myavana-luxury-feature-link" data-open-auth="signup">
-                                Start Tracking <i class="fas fa-arrow-right"></i>
+                                Start Tracking <i data-lucide="arrow-right" aria-hidden="true"></i>
                             </a>
                         </div>
 
                         <div class="myavana-luxury-feature-card">
                             <div class="myavana-luxury-feature-icon">
-                                <i class="fas fa-user-md"></i>
+                                <i data-lucide="stethoscope" aria-hidden="true"></i>
                             </div>
                             <h3 class="myavana-luxury-feature-title">Personalized Routines</h3>
                             <p class="myavana-luxury-feature-description">
@@ -623,27 +669,26 @@ function myavana_luxury_home_view() {
                                 and lifestyle preferences.
                             </p>
                             <a href="#auth" class="myavana-luxury-feature-link" data-open-auth="signup">
-                                Get Routine <i class="fas fa-arrow-right"></i>
+                                Get Routine <i data-lucide="arrow-right" aria-hidden="true"></i>
                             </a>
                         </div>
 
                         <div class="myavana-luxury-feature-card">
                             <div class="myavana-luxury-feature-icon">
-                                <i class="fas fa-users"></i>
-                            </div>
+                                                            </div>
                             <h3 class="myavana-luxury-feature-title">Community Support</h3>
                             <p class="myavana-luxury-feature-description">
                                 Connect with thousands of women on similar journeys. Share experiences,
                                 get advice, and celebrate wins together.
                             </p>
                             <a href="#auth" class="myavana-luxury-feature-link" data-open-auth="signup">
-                                Join Community <i class="fas fa-arrow-right"></i>
+                                Join Community <i data-lucide="arrow-right" aria-hidden="true"></i>
                             </a>
                         </div>
 
                         <div class="myavana-luxury-feature-card">
                             <div class="myavana-luxury-feature-icon">
-                                <i class="fas fa-chart-line"></i>
+                                <i data-lucide="trending-up" aria-hidden="true"></i>
                             </div>
                             <h3 class="myavana-luxury-feature-title">Progress Analytics</h3>
                             <p class="myavana-luxury-feature-description">
@@ -651,13 +696,13 @@ function myavana_luxury_home_view() {
                                 routine effectiveness, and goal achievement.
                             </p>
                             <a href="#auth" class="myavana-luxury-feature-link" data-open-auth="signup">
-                                View Analytics <i class="fas fa-arrow-right"></i>
+                                View Analytics <i data-lucide="arrow-right" aria-hidden="true"></i>
                             </a>
                         </div>
 
                         <div class="myavana-luxury-feature-card">
                             <div class="myavana-luxury-feature-icon">
-                                <i class="fas fa-mobile-alt"></i>
+                                <i data-lucide="smartphone" aria-hidden="true"></i>
                             </div>
                             <h3 class="myavana-luxury-feature-title">Mobile Experience</h3>
                             <p class="myavana-luxury-feature-description">
@@ -665,7 +710,7 @@ function myavana_luxury_home_view() {
                                 progressive web app capabilities.
                             </p>
                             <a href="#auth" class="myavana-luxury-feature-link" data-open-auth="signup">
-                                Get Started <i class="fas fa-arrow-right"></i>
+                                Get Started <i data-lucide="arrow-right" aria-hidden="true"></i>
                             </a>
                         </div>
                     </div>
@@ -689,7 +734,7 @@ function myavana_luxury_home_view() {
                         <div class="myavana-luxury-step">
                             <div class="myavana-luxury-step-number">1</div>
                             <div class="myavana-luxury-step-icon">
-                                <i class="fas fa-user-plus"></i>
+                                <i data-lucide="user-plus" aria-hidden="true"></i>
                             </div>
                             <h3 class="myavana-luxury-step-title">Create Your Profile</h3>
                             <p class="myavana-luxury-step-description">
@@ -701,8 +746,7 @@ function myavana_luxury_home_view() {
                         <div class="myavana-luxury-step">
                             <div class="myavana-luxury-step-number">2</div>
                             <div class="myavana-luxury-step-icon">
-                                <i class="fas fa-camera"></i>
-                            </div>
+                                                            </div>
                             <h3 class="myavana-luxury-step-title">Take Your First Photo</h3>
                             <p class="myavana-luxury-step-description">
                                 Upload a photo of your hair for instant AI analysis. Get detailed insights
@@ -713,7 +757,7 @@ function myavana_luxury_home_view() {
                         <div class="myavana-luxury-step">
                             <div class="myavana-luxury-step-number">3</div>
                             <div class="myavana-luxury-step-icon">
-                                <i class="fas fa-chart-line"></i>
+                                <i data-lucide="trending-up" aria-hidden="true"></i>
                             </div>
                             <h3 class="myavana-luxury-step-title">Track & Transform</h3>
                             <p class="myavana-luxury-step-description">
@@ -725,7 +769,7 @@ function myavana_luxury_home_view() {
 
                     <div class="myavana-luxury-cta-center">
                         <a href="#auth" class="myavana-luxury-btn-primary" data-open-auth="signup">
-                            <i class="fas fa-rocket"></i>
+                            <i data-lucide="rocket" aria-hidden="true"></i>
                             Start Your Transformation
                         </a>
                     </div>
@@ -745,11 +789,11 @@ function myavana_luxury_home_view() {
                     </p>
                     <div class="myavana-luxury-final-cta-actions">
                         <a href="#auth" data-open-auth="signup" class="myavana-luxury-btn-primary">
-                            <i class="fas fa-sparkles"></i>
+                            <i data-lucide="sparkles" aria-hidden="true"></i>
                             Start Free Today
                         </a>
                         <a href="#auth" data-open-auth="signin" class="myavana-luxury-btn-secondary">
-                            <i class="fas fa-sign-in-alt"></i>
+                            <i data-lucide="log-in" aria-hidden="true"></i>
                             Sign In
                         </a>
                     </div>
@@ -757,15 +801,15 @@ function myavana_luxury_home_view() {
                     <!-- Trust Indicators -->
                     <div class="myavana-luxury-trust-indicators">
                         <div class="trust-item">
-                            <i class="fas fa-shield-alt"></i>
+                            <i data-lucide="shield-check" aria-hidden="true"></i>
                             <span>100% Secure</span>
                         </div>
                         <div class="trust-item">
-                            <i class="fas fa-gift"></i>
+                            <i data-lucide="gift" aria-hidden="true"></i>
                             <span>Free to Start</span>
                         </div>
                         <div class="trust-item">
-                            <i class="fas fa-heart"></i>
+                            <i data-lucide="heart" aria-hidden="true"></i>
                             <span>50K+ Happy Users</span>
                         </div>
                     </div>
@@ -885,24 +929,24 @@ function myavana_luxury_home_view() {
     // Luxury Homepage JavaScript
     document.addEventListener('DOMContentLoaded', function() {
         // Smooth scrolling for navigation links
-        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+        // Only real in-page anchors; "#journey"-style links are app routes and
+        // "#auth" links open sign-in, so those must pass through untouched.
+        document.querySelectorAll('a[href^="#"]:not([data-tab]):not([data-home-nav]):not([data-open-auth])').forEach(anchor => {
             anchor.addEventListener('click', function (e) {
+                const href = this.getAttribute('href');
+                const target = /^#[\w-]+$/.test(href) ? document.getElementById(href.slice(1)) : null;
+                if (!target) return;
                 e.preventDefault();
-                const target = document.querySelector(this.getAttribute('href'));
-                if (target) {
-                    target.scrollIntoView({
-                        behavior: 'smooth',
-                        block: 'start'
-                    });
-                }
+                target.scrollIntoView({ behavior: 'smooth', block: 'start' });
             });
         });
 
-        // Navigation scroll effect
+        // Navigation scroll effect (standalone homepage only; the app shell
+        // has its own header and no .myavana-luxury-nav).
         const nav = document.querySelector('.myavana-luxury-nav');
         let lastScrollY = window.scrollY;
 
-        window.addEventListener('scroll', () => {
+        if (nav) window.addEventListener('scroll', () => {
             if (window.scrollY > 100) {
                 nav.classList.add('scrolled');
             } else {
@@ -1023,18 +1067,8 @@ function myavana_luxury_home_view() {
                 window.location.hash = '#auth';
             }
         } else if (modalType === 'ai-analysis') {
-            // Direct to in-app Hair Assessment / Onboarding Blueprint instead of external Shopify
-            const authData = window.myavanaNextData || {};
-            if (authData.isLoggedIn) {
-                window.location.hash = '#routine';
-            } else {
-                const signupBtn = document.querySelector('[data-open-auth="signup"]');
-                if (signupBtn) {
-                    signupBtn.click();
-                } else {
-                    window.location.hash = '#auth';
-                }
-            }
+            // Hair analysis is the separate HairAI subscription product.
+            window.open(<?php echo wp_json_encode(\Myavana\Next\Core\LaunchScope::hairAiUrl()); ?>, '_blank', 'noopener');
         }
     };
     </script>

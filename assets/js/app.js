@@ -10,20 +10,24 @@ MyavanaNext.App = (function() {
     'use strict';
 
     const validTabs = ['home', 'today', 'journey', 'routine', 'community', 'profile'];
+    let booted = false;
 
     function init() {
-        // Initialize sub-modules
-        if (MyavanaNext.SmartEntry) MyavanaNext.SmartEntry.init();
-        if (MyavanaNext.Today) MyavanaNext.Today.init();
-        if (MyavanaNext.Journey) MyavanaNext.Journey.init();
-        if (MyavanaNext.Routine) MyavanaNext.Routine.init();
-        if (MyavanaNext.Community) MyavanaNext.Community.init();
-        if (MyavanaNext.Profile) MyavanaNext.Profile.init();
-        if (MyavanaNext.Auth) MyavanaNext.Auth.init();
-        if (MyavanaNext.Onboarding) MyavanaNext.Onboarding.init();
+        // Each module boots in isolation: one throwing must not leave every
+        // later view (Today included) stuck on its loading skeleton.
+        ['SmartEntry', 'Today', 'Journey', 'Routine', 'Community', 'Profile', 'Auth', 'Onboarding', 'SignupWelcome'].forEach(name => {
+            const mod = MyavanaNext[name];
+            if (!mod || typeof mod.init !== 'function') return;
+            try {
+                mod.init();
+            } catch (e) {
+                console.error(`[MYAVANA] ${name} failed to start`, e);
+            }
+        });
 
         bindNavigation();
         bindGlobalActions();
+        booted = true;
 
         // Guests begin on the complete public homepage. Community and auth
         // are sibling views; the welcome prompt is an overlay, never a route.
@@ -127,12 +131,31 @@ MyavanaNext.App = (function() {
             });
         });
 
+        // Home page shortcuts into the app (buttons, cards, "View all").
+        document.addEventListener('click', (e) => {
+            const link = e.target.closest('[data-home-nav][data-tab]');
+            if (!link) return;
+            const tab = link.getAttribute('data-tab');
+            if (!validTabs.includes(tab)) return;
+            e.preventDefault();
+            navigate(tab);
+            const panel = link.getAttribute('data-routine-panel');
+            if (tab === 'routine' && panel && MyavanaNext.Routine) {
+                MyavanaNext.Routine.selectTab(panel);
+            }
+        });
+
         // Mobile Bottom Tab Items
         document.querySelectorAll('.myavana-next-tab-item').forEach(item => {
             item.addEventListener('click', (e) => {
                 e.preventDefault();
                 const tab = item.getAttribute('data-tab');
-                if (tab) navigate(tab);
+                if (!tab) return;
+                navigate(tab);
+                const panel = item.getAttribute('data-routine-panel');
+                if (tab === 'routine' && panel && MyavanaNext.Routine) {
+                    MyavanaNext.Routine.selectTab(panel);
+                }
             });
         });
 
@@ -236,15 +259,50 @@ MyavanaNext.App = (function() {
     return {
         init,
         navigate,
+        isBooted: () => booted,
     };
 })();
 
 // Alias for Router
 window.MyavanaNext.Router = window.MyavanaNext.App;
 
-// Initialize on DOM Ready
-document.addEventListener('DOMContentLoaded', () => {
-    if (document.querySelector('.myavana-next-shell')) {
-        MyavanaNext.App.init();
-    }
+// Start-up progress, read by the inline boot watchdog when the app fails to start.
+window.MyavanaNextBoot = { stage: 'script-loaded', readyStateAtLoad: document.readyState };
+
+// Boot once the DOM is parsed. If this script runs after DOMContentLoaded
+// has already fired (browser extensions can shift script timing), start now
+// rather than waiting for an event that will never come.
+// "Answer with an entry" on the team's weekly prompt (Community and Today):
+// a new entry already set to share to Community, titled after the prompt.
+document.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-answer-prompt]');
+    if (!btn || !window.MyavanaNext || !MyavanaNext.SmartEntry) return;
+    event.preventDefault();
+    MyavanaNext.SmartEntry.open({ visibility: 'community', title: btn.getAttribute('data-answer-prompt') || '' });
 });
+
+(function bootWhenReady() {
+    const boot = () => {
+        if (!document.querySelector('.myavana-next-shell')) {
+            window.MyavanaNextBoot.stage = 'no-shell';
+            return;
+        }
+        window.MyavanaNextBoot.stage = 'init-started';
+        MyavanaNext.App.init();
+        window.MyavanaNextBoot.stage = 'init-finished';
+        renderIcons();
+    };
+    // Server-rendered markup (Home, cards) uses <i data-lucide>; the icon
+    // library may load after this script, so try now and again on load.
+    const renderIcons = () => {
+        try {
+            if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+        } catch (e) { /* icons are decoration */ }
+    };
+    window.addEventListener('load', renderIcons);
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', boot);
+    } else {
+        boot();
+    }
+})();

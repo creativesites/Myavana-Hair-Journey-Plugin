@@ -518,6 +518,8 @@ class Myavana_Social_Features {
         $entry_count_cache = [];
         foreach ($posts as &$post) {
             $post->user_avatar = $this->get_user_avatar_url($post->user_id, 64);
+            // Her chosen name, never the login handle WordPress defaults to.
+            $post->display_name = \Myavana\Next\Core\MemberName::displayFor((int) $post->user_id) ?: ($post->display_name ?? '');
             $post->user_profile_url = '#'; // Could be customized
             $post->is_liked = $this->is_post_liked($post->id, $this->user_id);
             $post->is_bookmarked = $this->is_post_bookmarked($post->id, $this->user_id);
@@ -617,6 +619,8 @@ class Myavana_Social_Features {
             if ($video_upload_result['success']) {
                 $video_url = $video_upload_result['url'];
                 $media_type = 'video';
+            } else {
+                wp_send_json_error($video_upload_result['error'] ?? 'We could not upload that video. Please try again.');
             }
         }
 
@@ -706,6 +710,13 @@ class Myavana_Social_Features {
         
         if ($result) {
             $post_id = $wpdb->insert_id;
+
+            // The team can make this the week's Community prompt.
+            if (!empty($_POST['weekly_prompt']) && $privacy_level === 'public'
+                && class_exists('Myavana\\Next\\Application\\WeeklyPromptService')
+                && \Myavana\Next\Application\WeeklyPromptService::canSet()) {
+                \Myavana\Next\Application\WeeklyPromptService::set((int) $post_id);
+            }
 
             // Award points for creating post
             Myavana_Community_Integration::award_community_points($this->user_id, 'create_post');
@@ -926,6 +937,8 @@ class Myavana_Social_Features {
             ));
 
             $comment->user_avatar = $this->get_user_avatar_url($comment->user_id, 48);
+            // Her chosen name, never the login handle WordPress defaults to.
+            $comment->display_name = \Myavana\Next\Core\MemberName::displayFor((int) $comment->user_id) ?: ($comment->display_name ?? '');
             $comment->formatted_date = human_time_diff(strtotime($comment->created_at)) . ' ago';
 
             wp_send_json_success(array(
@@ -1106,6 +1119,8 @@ class Myavana_Social_Features {
         // Enhance comments with user data
         foreach ($comments as &$comment) {
             $comment->user_avatar = $this->get_user_avatar_url($comment->user_id, 40);
+            // Her chosen name, never the login handle WordPress defaults to.
+            $comment->display_name = \Myavana\Next\Core\MemberName::displayFor((int) $comment->user_id) ?: ($comment->display_name ?? '');
             $comment->formatted_date = human_time_diff(strtotime($comment->created_at)) . ' ago';
             $comment->post_id = $post_id;
 
@@ -1367,8 +1382,12 @@ class Myavana_Social_Features {
             'routine_steps_count' => count($current_routine),
         );
 
+        // Journal entries are private by default. Other members only see
+        // entries shared with the community, and never goals or routines.
+        $viewer_is_owner = (int) get_current_user_id() === (int) $user_id || current_user_can('manage_options');
+
         // Journey preview for profile offcanvas tab
-        $recent_entry_ids = get_posts([
+        $entry_query = [
             'post_type' => 'hair_journey_entry',
             'author' => $user_id,
             'post_status' => 'publish',
@@ -1376,7 +1395,15 @@ class Myavana_Social_Features {
             'orderby' => 'post_date',
             'order' => 'DESC',
             'fields' => 'ids',
-        ]);
+        ];
+        if (!$viewer_is_owner) {
+            $entry_query['meta_query'] = [[
+                'key' => 'visibility',
+                'value' => ['community', 'public'],
+                'compare' => 'IN',
+            ]];
+        }
+        $recent_entry_ids = get_posts($entry_query);
 
         $entry_preview = [];
         foreach ($recent_entry_ids as $entry_id) {
@@ -1390,7 +1417,7 @@ class Myavana_Social_Features {
         }
 
         $goals_preview = [];
-        foreach (array_slice($structured_goals, 0, 3) as $goal) {
+        foreach ($viewer_is_owner ? array_slice($structured_goals, 0, 3) : [] as $goal) {
             $goals_preview[] = [
                 'title' => sanitize_text_field($goal['title'] ?? 'Hair Goal'),
                 'progress' => isset($goal['progress']) ? (int) $goal['progress'] : 0,
@@ -1399,7 +1426,7 @@ class Myavana_Social_Features {
         }
 
         $routine_preview = [];
-        foreach (array_slice($current_routine, 0, 4) as $step) {
+        foreach ($viewer_is_owner ? array_slice($current_routine, 0, 4) : [] as $step) {
             if (is_array($step)) {
                 $routine_preview[] = [
                     'name' => sanitize_text_field($step['name'] ?? 'Routine Step'),
@@ -1460,6 +1487,8 @@ class Myavana_Social_Features {
         // Enhance posts with additional data
         foreach ($trending_posts as &$post) {
             $post->user_avatar = $this->get_user_avatar_url($post->user_id, 64);
+            // Her chosen name, never the login handle WordPress defaults to.
+            $post->display_name = \Myavana\Next\Core\MemberName::displayFor((int) $post->user_id) ?: ($post->display_name ?? '');
             $post->is_liked = $this->is_post_liked($post->id, $this->user_id);
             $post->formatted_date = human_time_diff(strtotime($post->created_at)) . ' ago';
         }
@@ -1754,6 +1783,8 @@ class Myavana_Social_Features {
 
         foreach ($comments as &$comment) {
             $comment->user_avatar = $this->get_user_avatar_url($comment->user_id, 32);
+            // Her chosen name, never the login handle WordPress defaults to.
+            $comment->display_name = \Myavana\Next\Core\MemberName::displayFor((int) $comment->user_id) ?: ($comment->display_name ?? '');
             $comment->formatted_date = human_time_diff(strtotime($comment->created_at)) . ' ago';
         }
 
@@ -1824,10 +1855,12 @@ class Myavana_Social_Features {
             require_once(ABSPATH . 'wp-admin/includes/file.php');
         }
 
-        $max_size_bytes = 40 * 1024 * 1024; // 40MB
+        $max_size_bytes = \Myavana\Next\Domain\Journal\MediaService::maxVideoBytes();
         $file_size = isset($file['size']) ? (int) $file['size'] : 0;
-        if ($file_size > $max_size_bytes) {
-            return ['success' => false, 'error' => 'Video file is too large. Maximum size is 40MB.'];
+        $too_big = $file_size > $max_size_bytes
+            || in_array((int) ($file['error'] ?? 0), [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true);
+        if ($too_big) {
+            return ['success' => false, 'error' => sprintf('That video is too large. Please keep it under %s.', size_format($max_size_bytes))];
         }
 
         $upload_overrides = [

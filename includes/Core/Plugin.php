@@ -10,6 +10,7 @@ namespace Myavana\Next\Core;
 use Myavana\Next\Admin\SettingsPage;
 use Myavana\Next\Http\Routes\InitRoutes;
 use Myavana\Next\Http\Routes\TodayRoutes;
+use Myavana\Next\Http\Routes\ClientLogRoutes;
 use Myavana\Next\Http\Routes\JournalRoutes;
 use Myavana\Next\Http\Routes\RoutineRoutes;
 use Myavana\Next\Http\Routes\GoalRoutes;
@@ -50,12 +51,29 @@ class Plugin {
     public function init(): void {
         // Load legacy community shortcode & AJAX handlers exactly as is
         $this->loadCommunityFeatures();
+        $this->loadAdminPortal();
+        \Myavana\Next\Application\WeeklyNoteService::init();
+        \Myavana\Next\Application\HomeTimelineService::init();
+        \Myavana\Next\Application\ShareService::init();
+
+        // Stories: expired ones are cleared out daily.
+        add_action('myavana_stories_prune', [\Myavana\Next\Domain\Community\StoryRepository::class, 'prune']);
+        add_action('init', static function () {
+            if (!wp_next_scheduled('myavana_stories_prune')) {
+                wp_schedule_event(time() + HOUR_IN_SECONDS, 'daily', 'myavana_stories_prune');
+            }
+        });
 
         // Post type registration
         add_action('init', [$this, 'registerPostTypes']);
 
         // REST API registration
         add_action('rest_api_init', [$this, 'registerRestRoutes']);
+
+        // The host's edge cache stores any 200 response to a request without
+        // a WordPress login cookie, so token- or service-key-authenticated
+        // responses would otherwise be served to other visitors.
+        add_filter('rest_post_dispatch', [$this, 'preventRestResponseCaching'], 10, 3);
 
         // Email verification link handler (visited from the confirmation
         // email, not a REST call — needs a real browser redirect).
@@ -70,6 +88,7 @@ class Plugin {
         // Load app assets in the document head. Rendering the shortcode happens
         // after wp_head, which is too late to replace the theme header cleanly.
         add_action('wp_enqueue_scripts', [$this, 'enqueueAppAssets']);
+        add_action('wp_head', [$this, 'printBootWatchdog'], 2);
 
         // Give the Next app the same full-page treatment as the original
         // MYAVANA experience, without affecting any other site page.
@@ -84,7 +103,29 @@ class Plugin {
     /**
      * Load ported community social features and shortcodes
      */
+    /**
+     * The team's front-end admin portal (/admin-portal/, shortcode
+     * [myavana_admin_portal]). Skipped if the original plugin is active and
+     * already defines it.
+     */
+    private function loadAdminPortal(): void {
+        if (class_exists('Myavana_Admin_Portal')) {
+            return;
+        }
+        $dir = MYAVANA_NEXT_PATH . 'includes/Admin/admin-portal/';
+        require_once $dir . 'class-myavana-admin-portal-permissions.php';
+        require_once $dir . 'class-myavana-admin-portal-audit-log.php';
+        if (!class_exists('Myavana_Analytics_Model')) {
+            require_once $dir . 'class-myavana-analytics-model.php';
+        }
+        require_once $dir . 'class-myavana-admin-portal.php';
+        new \Myavana_Admin_Portal();
+    }
+
     private function loadCommunityFeatures(): void {
+        require_once MYAVANA_NEXT_PATH . 'includes/Domain/Community/CommunityIntegration.php';
+        require_once MYAVANA_NEXT_PATH . 'includes/Domain/Community/CommunityDatabase.php';
+
         if (file_exists(MYAVANA_NEXT_PATH . 'includes/Domain/Community/SocialFeatures.php')) {
             require_once MYAVANA_NEXT_PATH . 'includes/Domain/Community/SocialFeatures.php';
             if (class_exists('Myavana_Social_Features')) {
@@ -163,12 +204,24 @@ class Plugin {
         }
     }
 
+    public function preventRestResponseCaching($response, $server, $request) {
+        if ($response instanceof \WP_REST_Response && strpos($request->get_route(), '/myavana/v1/') === 0) {
+            foreach (wp_get_nocache_headers() as $name => $value) {
+                if ($value !== false) {
+                    $response->header($name, $value);
+                }
+            }
+        }
+        return $response;
+    }
+
     /**
      * Register REST API routes
      */
     public function registerRestRoutes(): void {
         (new InitRoutes())->registerRoutes();
         (new TodayRoutes())->registerRoutes();
+        (new ClientLogRoutes())->registerRoutes();
         (new JournalRoutes())->registerRoutes();
         (new RoutineRoutes())->registerRoutes();
         (new GoalRoutes())->registerRoutes();
@@ -276,5 +329,73 @@ class Plugin {
         if (Router::isCurrentAppPage()) {
             Assets::enqueue();
         }
+    }
+
+    /**
+     * Inline (so no network fetch can block it) check that the app actually
+     * started. If it hasn't within 15s, or Today is still on its skeleton,
+     * it reports pending/slow scripts and early errors to the client log.
+     */
+    public function printBootWatchdog(): void {
+        if (!is_user_logged_in() || !Router::isCurrentAppPage()) {
+            return;
+        }
+        $endpoint = esc_url_raw(rest_url('myavana/v1/client-log'));
+        $nonce = wp_create_nonce('wp_rest');
+        ?>
+<script id="myavana-boot-watchdog">
+(function () {
+    var errors = [];
+    window.addEventListener('error', function (e) {
+        var t = e.target;
+        if (t && t !== window && (t.src || t.href)) {
+            var url = String(t.src || t.href);
+            if ((t.tagName === 'SCRIPT' || t.tagName === 'LINK') && url.indexOf('http://fonts.googleapis.com') !== 0) errors.push('load-failed ' + url.split('?')[0]);
+        } else {
+            errors.push('js ' + (e.message || '') + ' @' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || ''));
+        }
+    }, true);
+    window.addEventListener('unhandledrejection', function (e) {
+        errors.push('rejection ' + String((e.reason && e.reason.message) || e.reason));
+    });
+    function shortName(url) {
+        return String(url).split('?')[0].split('/').slice(-2).join('/');
+    }
+    function report(kind) {
+        try {
+            var durations = {};
+            (performance.getEntriesByType('resource') || []).forEach(function (r) { durations[r.name] = Math.round(r.duration); });
+            var pending = [], slow = [];
+            [].forEach.call(document.scripts, function (s) {
+                if (!s.src || s.src.indexOf(location.origin) !== 0) return;
+                if (!(s.src in durations)) pending.push(shortName(s.src));
+                else if (durations[s.src] > 4000) slow.push(shortName(s.src) + '=' + durations[s.src] + 'ms');
+            });
+            fetch(<?php echo wp_json_encode($endpoint); ?>, {
+                method: 'POST',
+                credentials: 'same-origin',
+                keepalive: true,
+                headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': <?php echo wp_json_encode($nonce); ?> },
+                body: JSON.stringify({
+                    endpoint: 'boot:' + kind,
+                    status: 0,
+                    attempt: 0,
+                    online: navigator.onLine,
+                    reason: JSON.stringify({ ready: document.readyState, boot: window.MyavanaNextBoot || 'app.js-not-run', appTag: !!document.getElementById('myavana-next-app-js'), footer: !!document.querySelector('.myavana-next-shell footer'), lastSection: (function () { var v = document.querySelectorAll('.myavana-next-view'); return v.length ? v[v.length - 1].id : null; })(), pending: pending.slice(0, 8), slow: slow.slice(0, 6), errors: errors.slice(0, 6) })
+                })
+            }).catch(function () {});
+        } catch (e) {}
+    }
+    window.setTimeout(function () {
+        var app = window.MyavanaNext && window.MyavanaNext.App;
+        if (!app || !app.isBooted || !app.isBooted()) {
+            report('stalled');
+        } else if (document.querySelector('#view-today.active #today-checklist-items .myavana-today-skeleton')) {
+            report('today-stuck');
+        }
+    }, 15000);
+})();
+</script>
+        <?php
     }
 }

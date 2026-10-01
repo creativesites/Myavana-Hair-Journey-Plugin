@@ -47,6 +47,12 @@ class ProfileRoutes extends RestController {
             'permission_callback' => [Permissions::class, 'restUserCheck'],
         ]);
 
+        register_rest_route(self::NAMESPACE, '/profile/first-week/dismiss', [
+            'methods' => 'POST',
+            'callback' => [$this, 'dismissFirstWeek'],
+            'permission_callback' => [Permissions::class, 'restUserCheck'],
+        ]);
+
         register_rest_route(self::NAMESPACE, '/profile/onboarding', [
             'methods' => \WP_REST_Server::CREATABLE,
             'callback' => [$this, 'completeOnboarding'],
@@ -178,6 +184,10 @@ class ProfileRoutes extends RestController {
 
         return $this->respondSuccess([
             'profile' => $profileData,
+            'publicName' => \Myavana\Next\Core\MemberName::displayFor($userId),
+            'photoCount' => count(array_filter($entries, function ($e) {
+                return !empty($e['featuredImage']) || !empty($e['photos']);
+            })),
             'stats' => $stats,
             'badges' => $badges,
             'entries' => $entries,
@@ -255,8 +265,24 @@ class ProfileRoutes extends RestController {
         $data = $request->get_json_params() ?: $request->get_params();
         $status = ($data['status'] ?? '') === 'skipped' ? 'skipped' : 'completed';
 
+        $name = sanitize_text_field((string) ($data['name'] ?? ''));
+        if ($name !== '') {
+            wp_update_user(['ID' => $userId, 'display_name' => $name, 'first_name' => explode(' ', $name)[0]]);
+        }
+
+        // Hair goals from the welcome pop-up, stored under the original Hair
+        // Journey plugin's keys (comma-separated goal keys + primary goal) so
+        // the MYAVANA AI integration can read them. Deliberately not written
+        // to myavana_hair_goals_structured, which holds the Goals page's list.
+        if (isset($data['goals']) && is_array($data['goals'])) {
+            $goals = array_values(array_filter(array_map('sanitize_key', $data['goals'])));
+            update_user_meta($userId, 'myavana_hair_goals', implode(',', $goals));
+            update_user_meta($userId, 'myavana_primary_goal', $goals[0] ?? '');
+        }
+
         update_user_meta($userId, 'myavana_onboarding_completed', $status);
         update_user_meta($userId, 'myavana_onboarding_status', $status);
+        update_user_meta($userId, 'myavana_onboarding_completed_date', current_time('mysql'));
 
         return $this->respondSuccess(['status' => $status]);
     }
@@ -333,5 +359,11 @@ class ProfileRoutes extends RestController {
         ];
 
         return $this->respondSuccess($export);
+    }
+
+    /** She can hide the first-week steps; they don't come back. */
+    public function dismissFirstWeek(\WP_REST_Request $request): \WP_REST_Response {
+        update_user_meta($this->getUserId(), \Myavana\Next\Application\HabitService::FIRST_WEEK_DISMISSED_META, current_time('mysql'));
+        return $this->respondSuccess(['dismissed' => true]);
     }
 }

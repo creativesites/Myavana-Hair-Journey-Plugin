@@ -29,7 +29,10 @@ MyavanaNext.Routine = (function() {
 
     function selectTab(tab) {
         if (!container) return;
-        const active = tab === 'goals' ? 'goals' : 'routine';
+        // With Routines switched off for this launch, this view is Goals only.
+        // wp_localize_script sends top-level booleans as "1" / "", so test truthiness.
+        const routinesEnabled = !window.myavanaNextData || !!window.myavanaNextData.routinesEnabled;
+        const active = (tab === 'goals' || !routinesEnabled) ? 'goals' : 'routine';
 
         container.querySelectorAll('[data-next-legacy-panel]').forEach(panel => {
             panel.hidden = panel.dataset.nextLegacyPanel !== active;
@@ -43,7 +46,11 @@ MyavanaNext.Routine = (function() {
             btn.setAttribute('aria-selected', String(isActive));
         });
 
-        try {
+        // Only reflect the tab in the address bar while Goals is the view
+        // being shown; init runs on every page and must not add ?tab=goals
+        // to Today, Timeline or Community links.
+        const viewing = /^#(routine|goals)\b/.test(window.location.hash || '');
+        if (viewing) try {
             const url = new URL(window.location.href);
             if (active === 'goals') {
                 url.searchParams.set('tab', 'goals');
