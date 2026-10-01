@@ -128,8 +128,11 @@
         overflow: hidden !important;
         /* Parked below the viewport with room for the upward shadow. */
         transform: translate3d(0, calc(100% + 96px), 0) !important;
+        visibility: hidden !important;
+        pointer-events: none !important;
         transition: transform 0.32s var(--myavana-sheet-ease),
-                    opacity 0.2s ease !important;
+                    opacity 0.2s ease,
+                    visibility 0.32s ease !important;
     }
 
     .offcanvas-hjn.is-open,
@@ -139,6 +142,8 @@
     .myavana-drawer.active,
     .myavana-drawer-backdrop.active + .myavana-drawer {
         transform: translate3d(0, 0, 0) !important;
+        visibility: visible !important;
+        pointer-events: auto !important;
     }
 
     /* Detail drawers keep one height so switching tabs doesn't resize them. */

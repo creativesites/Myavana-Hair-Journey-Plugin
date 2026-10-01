@@ -48,8 +48,11 @@
    ========================================================================== */
 .myavana-community-container {
     max-width: 1200px;
+    width: 100%;
     margin: 0 auto;
     padding: 40px 20px;
+    box-sizing: border-box;
+    overflow-x: clip;
     font-family: 'Archivo', sans-serif;
     color: var(--myavana-onyx);
     background-color: var(--myavana-stone);

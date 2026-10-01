@@ -11,6 +11,10 @@
     border-radius: var(--radius-xl);
     font-family: var(--font-body);
     padding: clamp(16px, 3vw, 28px);
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+    box-sizing: border-box;
 }
 /* Brand type regardless of the theme's own element fonts. */
 .myavana-today p, .myavana-today span, .myavana-today li, .myavana-today button, .myavana-today strong { font-family: var(--font-body); }

@@ -256,6 +256,7 @@ class Assets {
                 // have no meta at all and should never see the banner, so
                 // "verified" is the default and 'no' is the sole opt-in.
                 'emailVerified' => get_user_meta($currentUserId, 'myavana_email_verified', true) !== 'no',
+                'communityGuidelinesAccepted' => get_user_meta($currentUserId, 'myavana_community_guidelines_accepted', true) === '1',
             ];
         }
 

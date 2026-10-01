@@ -561,6 +561,18 @@ class Myavana_Social_Features {
 
         if (!$this->user_id) {
             wp_send_json_error('You must be logged in to create a post');
+            return;
+        }
+
+        $is_admin = user_can($this->user_id, 'manage_options');
+        if (!$is_admin && get_user_meta($this->user_id, 'myavana_email_verified', true) === 'no') {
+            wp_send_json_error('Please verify your email address before participating in the community.');
+            return;
+        }
+
+        if (!$is_admin && get_user_meta($this->user_id, 'myavana_community_guidelines_accepted', true) !== '1') {
+            wp_send_json_error('Please review and accept the Community Guidelines before creating a post.');
+            return;
         }
         
         $title_raw = (string) wp_unslash($_POST['title'] ?? '');
@@ -819,7 +831,7 @@ class Myavana_Social_Features {
             // Create notification for post owner
             if ($post_owner && $post_owner != $this->user_id) {
                 Myavana_Community_Integration::create_notification($post_owner, 'new_like', [
-                    'user' => wp_get_current_user()->display_name,
+                    'user' => \Myavana\Next\Core\MemberName::displayFor((int) $this->user_id) ?: wp_get_current_user()->display_name,
                     'related_user_id' => $this->user_id,
                     'related_post_id' => $post_id,
                     'action_url' => '#post-' . $post_id
@@ -850,6 +862,17 @@ class Myavana_Social_Features {
 
         if (!$this->user_id) {
             wp_send_json_error('You must be logged in');
+            return;
+        }
+
+        $is_admin = user_can($this->user_id, 'manage_options');
+        if (!$is_admin && get_user_meta($this->user_id, 'myavana_email_verified', true) === 'no') {
+            wp_send_json_error('Please verify your email address before participating in the community.');
+            return;
+        }
+
+        if (!$is_admin && get_user_meta($this->user_id, 'myavana_community_guidelines_accepted', true) !== '1') {
+            wp_send_json_error('Please review and accept the Community Guidelines before commenting.');
             return;
         }
         
@@ -921,10 +944,11 @@ class Myavana_Social_Features {
             // Create notification for post owner
             if ($post_owner && $post_owner != $this->user_id) {
                 Myavana_Community_Integration::create_notification($post_owner, 'new_comment', [
-                    'user' => wp_get_current_user()->display_name,
+                    'user' => \Myavana\Next\Core\MemberName::displayFor((int) $this->user_id) ?: wp_get_current_user()->display_name,
                     'related_user_id' => $this->user_id,
                     'related_post_id' => $post_id,
-                    'action_url' => '#post-' . $post_id
+                    'action_url' => '#post-' . $post_id,
+                    'comment_content' => $content,
                 ]);
             }
 

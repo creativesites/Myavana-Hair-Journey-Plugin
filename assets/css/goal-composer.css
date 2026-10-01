@@ -1,7 +1,7 @@
 .myavana-goals-v2-page .offcanvas-overlay-hjn { position: fixed; inset: 0; z-index: 999999; opacity: 0; pointer-events: none; background: rgba(34,35,35,.52); backdrop-filter: blur(4px); transition: opacity .2s ease; }
 .myavana-goals-v2-page .offcanvas-overlay-hjn.is-open { opacity: 1; pointer-events: auto; }
-.myavana-goals-v2-page #goalOffcanvas.offcanvas-hjn { position: fixed; inset: 0 0 0 auto; z-index: 1000000; display: flex; flex-direction: column; width: min(560px,100vw); height: 100dvh; overflow: hidden; background: #fdfbf9; box-shadow: -12px 0 48px rgba(34,35,35,.18); transform: translateX(100%); transition: transform .28s cubic-bezier(.2,.8,.2,1); }
-.myavana-goals-v2-page #goalOffcanvas.offcanvas-hjn.is-open { transform: translateX(0); }
+.myavana-goals-v2-page #goalOffcanvas.offcanvas-hjn { position: fixed; inset: 0 0 0 auto; z-index: 1000000; display: flex; flex-direction: column; width: min(560px,100vw); height: 100dvh; overflow: hidden; background: #fdfbf9; box-shadow: -12px 0 48px rgba(34,35,35,.18); transform: translateX(100%); visibility: hidden; pointer-events: none; transition: transform .28s cubic-bezier(.2,.8,.2,1), visibility .28s ease; }
+.myavana-goals-v2-page #goalOffcanvas.offcanvas-hjn.is-open { transform: translateX(0); visibility: visible; pointer-events: auto; }
 
 /* Suppress all floating launchers and triggers when offcanvas is open so action buttons are never blocked */
 body.has-active-offcanvas .mya-launcher,

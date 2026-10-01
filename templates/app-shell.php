@@ -87,4 +87,7 @@ $isLoggedIn = \Myavana\Next\Core\Permissions::isAuthenticated();
 
     <!-- Global Toast Notifications Container -->
     <?php \Myavana\Next\Core\SafeRender::section('toast-notifications', function () { include MYAVANA_NEXT_PATH . 'templates/components/toast-notifications.php'; }); ?>
+
+    <!-- Community Guidelines Modal -->
+    <?php \Myavana\Next\Core\SafeRender::section('community-guidelines-modal', function () { include MYAVANA_NEXT_PATH . 'templates/components/community-guidelines-modal.php'; }); ?>
 </div>

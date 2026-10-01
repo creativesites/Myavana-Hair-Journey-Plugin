@@ -37,6 +37,7 @@ class ProfileEntity {
     public bool $showActivityStatus = true;
     public bool $emailNotifications = true;
     public bool $communityNotifications = true;
+    public bool $communityGuidelinesAccepted = false;
     public string $measurementUnit = 'in'; // 'in' | 'cm'
 
     // Profile Completion
@@ -71,6 +72,7 @@ class ProfileEntity {
             'showActivityStatus' => $this->showActivityStatus,
             'emailNotifications' => $this->emailNotifications,
             'communityNotifications' => $this->communityNotifications,
+            'communityGuidelinesAccepted' => $this->communityGuidelinesAccepted,
             'measurementUnit' => $this->measurementUnit,
             'completionPercentage' => $this->completionPercentage,
             'missingFields' => $this->missingFields,

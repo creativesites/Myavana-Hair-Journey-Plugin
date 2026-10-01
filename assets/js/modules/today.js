@@ -65,7 +65,21 @@ MyavanaNext.Today = (function() {
         }
         const greeting = container.querySelector('.today-greeting-text');
         const greetingSubtext = container.querySelector('.today-greeting-subtext');
-        if (greeting) greeting.textContent = data.greeting || 'Welcome back';
+        if (greeting) {
+            const hour = new Date().getHours();
+            const timeOfDay = hour >= 5 && hour < 12 ? 'Good morning' : hour >= 12 && hour < 17 ? 'Good afternoon' : 'Good evening';
+            let firstName = data.memberFirstName || '';
+            if (!firstName && data.greeting) {
+                const match = data.greeting.match(/^(?:Good\s+(?:morning|afternoon|evening)|Welcome\s+back),?\s*(.*)$/i);
+                if (match && match[1]) {
+                    firstName = match[1].trim();
+                }
+            }
+            if (!firstName && window.myavanaNextData?.currentUser?.displayName) {
+                firstName = window.myavanaNextData.currentUser.displayName.split(' ')[0];
+            }
+            greeting.textContent = firstName ? `${timeOfDay}, ${firstName}` : (data.greeting || timeOfDay);
+        }
         if (greetingSubtext) greetingSubtext.textContent = data.greetingSubtext || "Let's take care of your hair today.";
         const dayCount = container.querySelector('#today-day-count');
         if (dayCount) dayCount.textContent = `Day ${data.dayCount || 1} of your journey`;

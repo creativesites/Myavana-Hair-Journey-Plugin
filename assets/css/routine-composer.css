@@ -23,10 +23,16 @@
     background: #fdfbf9;
     box-shadow: -12px 0 48px rgba(34, 35, 35, .18);
     transform: translateX(100%);
-    transition: transform .28s cubic-bezier(.2,.8,.2,1);
+    visibility: hidden;
+    pointer-events: none;
+    transition: transform .28s cubic-bezier(.2,.8,.2,1), visibility .28s ease;
 }
 
-.myavana-routines-v2-page #routineOffcanvas.offcanvas-hjn.is-open { transform: translateX(0); }
+.myavana-routines-v2-page #routineOffcanvas.offcanvas-hjn.is-open {
+    transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
+}
 
 /* Suppress all floating launchers and triggers when offcanvas is open so action buttons are never blocked */
 body.has-active-offcanvas .mya-launcher,

@@ -101,6 +101,7 @@ class ProfileRepository {
         $entity->showActivityStatus = get_user_meta($userId, 'myavana_show_activity_status', true) !== '0';
         $entity->emailNotifications = get_user_meta($userId, 'myavana_email_notifications', true) !== '0';
         $entity->communityNotifications = get_user_meta($userId, 'myavana_community_notifications', true) !== '0';
+        $entity->communityGuidelinesAccepted = get_user_meta($userId, 'myavana_community_guidelines_accepted', true) === '1';
         $unit = get_user_meta($userId, 'myavana_measurement_unit', true);
         $entity->measurementUnit = $unit === 'cm' ? 'cm' : 'in';
 
@@ -216,6 +217,9 @@ class ProfileRepository {
         }
         if (isset($data['communityNotifications'])) {
             update_user_meta($userId, 'myavana_community_notifications', !empty($data['communityNotifications']) ? '1' : '0');
+        }
+        if (isset($data['communityGuidelinesAccepted'])) {
+            update_user_meta($userId, 'myavana_community_guidelines_accepted', !empty($data['communityGuidelinesAccepted']) ? '1' : '0');
         }
         if (isset($data['measurementUnit'])) {
             update_user_meta($userId, 'myavana_measurement_unit', $data['measurementUnit'] === 'cm' ? 'cm' : 'in');

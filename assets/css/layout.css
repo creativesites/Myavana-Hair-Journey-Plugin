@@ -4,6 +4,23 @@
  * @package Myavana\Next
  */
 
+html:has(body.myavana-next-app-page),
+body.myavana-next-app-page {
+    overflow-x: clip !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    position: relative;
+}
+
+body.myavana-next-app-page #page,
+body.myavana-next-app-page #content,
+body.myavana-next-app-page .site,
+body.myavana-next-app-page .site-content {
+    overflow-x: clip !important;
+    max-width: 100% !important;
+    width: 100% !important;
+}
+
 .myavana-next-shell {
     display: flex;
     flex-direction: column;
@@ -11,6 +28,18 @@
     background-color: var(--myavana-stone);
     position: relative;
     padding-bottom: 0; /* Space for mobile nav bar */
+    overflow-x: clip;
+    max-width: 100%;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.myavana-next-main {
+    flex: 1 0 auto;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+    box-sizing: border-box;
 }
 
 /* The app owns its page chrome just as the original MYAVANA plugin did.
@@ -47,6 +76,19 @@ body.myavana-next-app-page #wpadminbar {
     max-width: 1200px;
     margin: 0 auto;
     padding: 0 var(--space-md);
+    box-sizing: border-box;
+}
+
+.myavana-next-view {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+body:has(#view-home.active) .myavana-next-container {
+    max-width: 100% !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
 }
 
 /* Desktop-only footer: a quieter endpoint to the app, not a second navigation

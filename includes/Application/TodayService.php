@@ -76,9 +76,11 @@ class TodayService {
             $insightContext['weeks_in_a_row'] = $rhythm['weeksInARow'];
         }
 
+        $memberName = $this->preferredName($userId, $profile->displayName);
         return [
-            'greeting' => $this->getGreeting($this->preferredName($userId, $profile->displayName)),
+            'greeting' => $this->getGreeting($memberName),
             'greetingSubtext' => __('Let\'s take care of your hair today.', 'myavana-hair-journey-next'),
+            'memberFirstName' => $memberName,
             'dayCount' => $dayCount,
             'user' => $profile->toArray(),
             'hasRoutineSteps' => $hasRoutineSteps,
@@ -162,11 +164,28 @@ class TodayService {
      * @return string
      */
     private function getGreeting(string $name): string {
-        $hour = (int) current_time('G');
+        $hour = null;
+        if (isset($_GET['client_hour'])) {
+            $hour = (int) $_GET['client_hour'];
+        } elseif (isset($_SERVER['HTTP_X_CLIENT_HOUR'])) {
+            $hour = (int) $_SERVER['HTTP_X_CLIENT_HOUR'];
+        } elseif (!empty($_SERVER['HTTP_X_USER_TIMEZONE'])) {
+            try {
+                $tz = new \DateTimeZone(sanitize_text_field(wp_unslash($_SERVER['HTTP_X_USER_TIMEZONE'])));
+                $dt = new \DateTime('now', $tz);
+                $hour = (int) $dt->format('G');
+            } catch (\Exception $e) {
+                // Ignore fallback
+            }
+        }
+        if ($hour === null) {
+            $hour = (int) current_time('G');
+        }
+
         $timeOfDay = 'Good morning';
         if ($hour >= 12 && $hour < 17) {
             $timeOfDay = 'Good afternoon';
-        } elseif ($hour >= 17) {
+        } elseif ($hour >= 17 || $hour < 4) {
             $timeOfDay = 'Good evening';
         }
 

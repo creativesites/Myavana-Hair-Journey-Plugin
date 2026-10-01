@@ -1,4 +1,7 @@
 .myavana-goals-v2-page {
+    overflow-x: clip;
+    max-width: 100%;
+    box-sizing: border-box;
     --gv2-onyx: #222323;
     --gv2-stone: #f5f5f7;
     --gv2-white: #ffffff;

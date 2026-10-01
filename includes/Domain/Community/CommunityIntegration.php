@@ -226,7 +226,7 @@ if (!class_exists('Myavana_Community_Integration')) {
                     $message = str_replace('{' . $key . '}', (string) $value, $message);
                 }
             }
-            return $wpdb->insert(
+            $inserted = $wpdb->insert(
                 $wpdb->prefix . 'myavana_notifications',
                 [
                     'user_id' => $user_id,
@@ -240,6 +240,92 @@ if (!class_exists('Myavana_Community_Integration')) {
                     'created_at' => current_time('mysql'),
                 ],
                 ['%d', '%s', '%s', '%s', '%s', '%d', '%d', '%d', '%s']
+            );
+
+            // Send email notification for comments if notifications are enabled
+            if ($type === 'new_comment' && $inserted) {
+                self::send_comment_email_notification($user_id, $data);
+            }
+
+            return $inserted;
+        }
+
+        public static function send_comment_email_notification($user_id, $data = []) {
+            if (get_user_meta($user_id, 'myavana_community_notifications', true) === '0') {
+                return false;
+            }
+
+            $user = get_userdata($user_id);
+            if (!$user || !is_email($user->user_email)) {
+                return false;
+            }
+
+            $recipient_name = \Myavana\Next\Core\MemberName::displayFor($user_id) ?: ($user->display_name ?: 'there');
+            $commenter_name = !empty($data['user']) ? sanitize_text_field($data['user']) : __('A member', 'myavana-hair-journey-next');
+
+            global $wpdb;
+            $post_title = '';
+            if (!empty($data['related_post_id'])) {
+                $post = $wpdb->get_row($wpdb->prepare(
+                    "SELECT title, content FROM {$wpdb->prefix}myavana_community_posts WHERE id = %d",
+                    $data['related_post_id']
+                ));
+                if ($post) {
+                    $post_title = !empty($post->title) ? $post->title : wp_trim_words($post->content, 8, '...');
+                }
+            }
+
+            $comment_snippet = !empty($data['comment_content']) ? wp_strip_all_tags((string) $data['comment_content']) : '';
+            if (mb_strlen($comment_snippet) > 200) {
+                $comment_snippet = mb_substr($comment_snippet, 0, 197) . '...';
+            }
+
+            $subject = sprintf(__('%s commented on your MYAVANA post', 'myavana-hair-journey-next'), $commenter_name);
+            $app_url = home_url('/#community');
+            $logo = defined('MYAVANA_NEXT_URL') ? MYAVANA_NEXT_URL . 'assets/images/myavana-primary-logo.png' : '';
+
+            ob_start();
+            ?>
+<!doctype html>
+<html>
+<body style="margin:0;padding:0;background:#fdf8f5;font-family:Archivo,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fdf8f5;padding:32px 16px;color:#222323;">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:24px;overflow:hidden;border:1px solid #eadfd8;box-shadow:0 4px 20px rgba(0,0,0,0.04);">
+<?php if ($logo) : ?>
+<tr><td style="padding:28px 28px 8px;text-align:center;"><img src="<?php echo esc_url($logo); ?>" alt="MYAVANA" width="120" style="display:inline-block;border:0;"></td></tr>
+<?php endif; ?>
+<tr><td style="padding:24px 28px 12px;">
+<p style="margin:0 0 6px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#9b5a49;font-weight:700;"><?php esc_html_e('Community Activity', 'myavana-hair-journey-next'); ?></p>
+<h1 style="margin:0 0 14px;font-size:20px;line-height:1.3;color:#222323;"><?php echo esc_html(sprintf(__('Hi %s,', 'myavana-hair-journey-next'), $recipient_name)); ?></h1>
+<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#4d4747;">
+    <strong><?php echo esc_html($commenter_name); ?></strong> <?php esc_html_e('left a comment on your post', 'myavana-hair-journey-next'); ?><?php echo $post_title ? ' &ldquo;' . esc_html($post_title) . '&rdquo;' : ''; ?>:
+</p>
+<?php if ($comment_snippet) : ?>
+<div style="margin:0 0 20px;padding:14px 18px;background:#faf6f2;border-left:3px solid #ff7043;border-radius:8px;font-size:14px;line-height:1.6;color:#333;font-style:italic;">
+    &ldquo;<?php echo esc_html($comment_snippet); ?>&rdquo;
+</div>
+<?php endif; ?>
+</td></tr>
+<tr><td style="padding:8px 28px 28px;text-align:left;">
+<a href="<?php echo esc_url($app_url); ?>" style="display:inline-block;padding:13px 26px;border-radius:999px;background:#222323;color:#ffffff;text-decoration:none;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;"><?php esc_html_e('View in Community', 'myavana-hair-journey-next'); ?></a>
+</td></tr>
+</table>
+<p style="max-width:520px;margin:16px auto 0;font-size:12px;line-height:1.5;color:#8a807d;text-align:center;">
+<?php esc_html_e('You received this because community notifications are enabled in your profile.', 'myavana-hair-journey-next'); ?>
+</p>
+</td></tr>
+</table>
+</body>
+</html>
+            <?php
+            $html = (string) ob_get_clean();
+
+            return wp_mail(
+                $user->user_email,
+                $subject,
+                $html,
+                ['Content-Type: text/html; charset=UTF-8']
             );
         }
     }

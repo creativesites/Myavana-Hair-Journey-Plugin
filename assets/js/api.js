@@ -91,8 +91,11 @@ MyavanaNext.API = (function() {
         //
         // isPublicEndpoint() already existed for the 401/403 retry path below;
         // it simply was never applied here.
+        const clientTz = (typeof Intl !== 'undefined' && Intl.DateTimeFormat) ? (Intl.DateTimeFormat().resolvedOptions().timeZone || '') : '';
         const headers = {
             'Accept': 'application/json',
+            ...(clientTz ? { 'X-User-Timezone': clientTz } : {}),
+            'X-Client-Hour': String(new Date().getHours()),
             ...(isPublicEndpoint(endpoint) ? {} : { 'X-WP-Nonce': getNonce() }),
             ...(options.headers || {})
         };
