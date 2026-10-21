@@ -22,7 +22,6 @@ window.MyavanaNext = window.MyavanaNext || {};
 MyavanaNext.Mya = (function () {
     'use strict';
 
-    var DEFAULT_CHAT_BASE = 'https://myavana-ai-bot-staging-201873778892.us-central1.run.app';
     var VALID_ROUTES = ['home', 'today', 'journey', 'routine', 'community', 'profile'];
 
     // The journey record is a single fairly wide REST response, so it is
@@ -37,7 +36,7 @@ MyavanaNext.Mya = (function () {
     }
 
     function getApiBase() {
-        return settings().chatApiBase || DEFAULT_CHAT_BASE;
+        return settings().chatApiBase || '';
     }
 
     function getRestUrl(path) {
@@ -227,6 +226,13 @@ MyavanaNext.Mya = (function () {
         // message until that lands (bounded wait; see waitForIdentity in
         // myavana-widget.js), so it never fires under the wrong identity.
         var expectingUpgrade = isLoggedIn() && !!getNonce();
+
+        // The server always sends chatApiBase; a missing one is a config bug,
+        // so say so rather than guess a backend.
+        if (!getApiBase()) {
+            console.error('[Mya Widget] chatApiBase is not configured; widget not started.');
+            return;
+        }
 
         try {
             window.MyavanaWidget.init({

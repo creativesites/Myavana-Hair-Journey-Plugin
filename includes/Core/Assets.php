@@ -12,6 +12,13 @@ if (!defined('ABSPATH')) {
 }
 
 class Assets {
+    /**
+     * The Mya chat backend production uses today. It is the Cloud Run service
+     * named "staging", and that is intentional (confirmed by Winston, 2026-10-21).
+     * Override with MYAVANA_CHAT_API_BASE or the myavana_next_chat_api_base option.
+     */
+    private const CHAT_API_DEFAULT = 'https://myavana-ai-bot-staging-201873778892.us-central1.run.app';
+
     /** Prevent repeated localization when the Next shell is enqueued both early and by its shortcode. */
     private static bool $goalRoutineSettingsLocalized = false;
 
@@ -276,13 +283,13 @@ class Assets {
             }
         }
 
-        $chatApiBase = defined('MYAVANA_CHAT_API_BASE') ? MYAVANA_CHAT_API_BASE : get_option('myavana_next_chat_api_base', 'https://myavana-ai-bot-staging-201873778892.us-central1.run.app');
+        $chatApiBase = defined('MYAVANA_CHAT_API_BASE') ? MYAVANA_CHAT_API_BASE : get_option('myavana_next_chat_api_base', self::CHAT_API_DEFAULT);
         if (strpos($chatApiBase, 'localhost:8080') !== false || strpos($chatApiBase, '127.0.0.1:8080') !== false) {
             $socket = @fsockopen('127.0.0.1', 8080, $errno, $errstr, 0.05);
             if ($socket) {
                 fclose($socket);
             } else {
-                $chatApiBase = 'https://myavana-ai-bot-staging-201873778892.us-central1.run.app';
+                $chatApiBase = self::CHAT_API_DEFAULT;
             }
         }
 
