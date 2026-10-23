@@ -20,7 +20,10 @@ MyavanaNext.Track = (function () {
         shop_clicked: ['placement'],
         offer_shown: ['service'],
         offer_tapped: ['service'],
-        offer_dismissed: ['service']
+        offer_dismissed: ['service'],
+        quiz_started: [],
+        quiz_completed: ['focus'],
+        quiz_signup_clicked: []
     };
     var SAFE_VALUE = /^[a-z0-9_-]{1,48}$/;
     var warned = false;

@@ -1,7 +1,7 @@
 <?php
 /**
- * Lists public community posts that have media in the WordPress sitemap
- * (wp-sitemap.xml). Private journey entries are never listed.
+ * Lists the quiz page and public community posts that have media in the
+ * WordPress sitemap * (wp-sitemap.xml). Private journey entries are never listed.
  *
  * @package Myavana\Next\Application
  */
@@ -33,6 +33,9 @@ class ShareSitemapProvider extends \WP_Sitemaps_Provider {
             $offset
         ), ARRAY_A);
         $urls = [];
+        if ((int) $page_num === 1) {
+            $urls[] = ['loc' => HairQuizService::url()]; // the quiz is a public landing page
+        }
         foreach ((array) $rows as $row) {
             $entry = ['loc' => ShareService::url('p' . (int) $row['id'])];
             $ts = strtotime((string) $row['created_at']);
@@ -48,6 +51,6 @@ class ShareSitemapProvider extends \WP_Sitemaps_Provider {
         global $wpdb;
         $table = $wpdb->prefix . 'myavana_community_posts';
         $count = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$table} WHERE " . $this->where());
-        return (int) ceil($count / wp_sitemaps_get_max_urls($this->object_type));
+        return max(1, (int) ceil($count / wp_sitemaps_get_max_urls($this->object_type)));
     }
 }

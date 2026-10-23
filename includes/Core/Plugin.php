@@ -55,6 +55,7 @@ class Plugin {
         \Myavana\Next\Application\WeeklyNoteService::init();
         \Myavana\Next\Application\HomeTimelineService::init();
         \Myavana\Next\Application\ShareService::init();
+        \Myavana\Next\Application\HairQuizService::init();
         \Myavana\Next\Core\SeoMeta::init();
         \Myavana\Next\Core\HttpsAssets::init();
         \Myavana\Next\Core\Analytics::init();
