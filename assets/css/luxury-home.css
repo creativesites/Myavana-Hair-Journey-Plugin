@@ -69,7 +69,13 @@
     width: 100% !important;
     height: 100%;
     background-color: var(--myavana-light-coral);
-    background-image: var(--gradient-coral);
+    /* The photo lives in this site's own uploads (same host in production). The gradient
+       shows while it loads or if the file is ever removed. Bundle the image into the plugin
+       to make this independent of the uploads folder. */
+    background-image: url('/wp-content/uploads/2025/06/tahiti-spears-fJ4ZXJZXnvw-unsplash-scaled.jpg'), var(--gradient-coral);
+    background-repeat: no-repeat, no-repeat;
+    background-position: center center, center;
+    background-size: cover, cover;
     border-radius: 40px 0 0 40px;
 }
 /* Responsive Styles */

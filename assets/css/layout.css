@@ -153,6 +153,13 @@ body:has(#view-home.active) .myavana-next-container {
     height: 80px;
 }
 
+/* Logged out, the header spans the full width with no container padding, which put the
+   logo and "Get started" against the screen edges. WordPress adds .logged-in for members. */
+body:not(.logged-in) .myavana-next-header-inner {
+    padding-left: clamp(16px, 3vw, 40px);
+    padding-right: clamp(16px, 3vw, 40px);
+}
+
 .myavana-next-brand {
     display: flex;
     align-items: center;
