@@ -86,5 +86,9 @@ if (!defined('ABSPATH')) {
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3v18M3 12h18" stroke-linecap="round" /></svg>
         <span><?php esc_html_e('Join', 'myavana-hair-journey-next'); ?></span>
     </a>
+    <a href="<?php echo esc_url(\Myavana\Next\Core\LaunchScope::shopUrl('shop_mobile_tabs')); ?>" class="myavana-next-tab-item" target="_blank" rel="noopener" data-shop-placement="shop_mobile_tabs">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z" stroke-linejoin="round" /><line x1="3" y1="6" x2="21" y2="6" /><path d="M16 10a4 4 0 01-8 0" /></svg>
+        <span><?php esc_html_e('Shop', 'myavana-hair-journey-next'); ?></span>
+    </a>
     <?php endif; ?>
 </nav>

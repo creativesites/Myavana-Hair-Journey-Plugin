@@ -58,7 +58,7 @@ class SettingsPage {
         // Older releases stored an in-app hash ("#routine"), which the url
         // field rejects, blocking every save on this page. Show the URL
         // actually in use instead.
-        $hairAnalysisUrl = \Myavana\Next\Core\LaunchScope::hairAiUrl();
+        $hairAnalysisUrl = \Myavana\Next\Core\LaunchScope::hairAiBaseUrl();
         $aiProvider = get_option('myavana_next_ai_provider', 'gemini');
 
         if ($apiKey === '' && !defined('MYAVANA_GEMINI_API_KEY')) {

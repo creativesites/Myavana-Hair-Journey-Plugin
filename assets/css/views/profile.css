@@ -808,3 +808,5 @@
         width: 100%;
     }
 }
+
+.myavana-profile-hairai-return { margin: 8px 0 0; font-size: 12px; line-height: 1.5; color: var(--myavana-muted, #6e6e73); max-width: 52ch; }

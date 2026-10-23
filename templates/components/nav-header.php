@@ -74,6 +74,9 @@ if ($is_logged_in) {
                 </a>
                 <?php endif; ?>
                 <?php endif; ?>
+                <a href="<?php echo esc_url(\Myavana\Next\Core\LaunchScope::shopUrl('shop_header')); ?>" class="myavana-next-nav-link myavana-next-nav-external" target="_blank" rel="noopener" data-shop-placement="shop_header">
+                    <?php esc_html_e('Shop', 'myavana-hair-journey-next'); ?><span aria-hidden="true"> ↗</span>
+                </a>
             </nav>
 
             <!-- Header Utilities -->
@@ -108,6 +111,9 @@ if ($is_logged_in) {
                             </div>
                             <a href="#profile" class="myavana-account-dropdown-item" data-tab="profile" role="menuitem">
                                 <?php esc_html_e('View Profile', 'myavana-hair-journey-next'); ?>
+                            </a>
+                            <a href="<?php echo esc_url(\Myavana\Next\Core\LaunchScope::shopUrl('shop_account_menu')); ?>" class="myavana-account-dropdown-item" role="menuitem" target="_blank" rel="noopener" data-shop-placement="shop_account_menu">
+                                <?php esc_html_e('Shop', 'myavana-hair-journey-next'); ?> <span aria-hidden="true">↗</span>
                             </a>
                             <a href="<?php echo esc_url(wp_logout_url(home_url('/'))); ?>" class="myavana-account-dropdown-item myavana-account-dropdown-item-danger" role="menuitem">
                                 <?php esc_html_e('Log Out', 'myavana-hair-journey-next'); ?>

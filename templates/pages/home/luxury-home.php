@@ -245,7 +245,7 @@ function myavana_luxury_home_view() {
     wp_localize_script('myavana-luxury-home', 'myavanaLuxuryData', [
         'ajaxUrl' => admin_url('admin-ajax.php'),
         'nonce' => wp_create_nonce('myavana_nonce'),
-        'aiToolUrl' => \Myavana\Next\Core\LaunchScope::hairAiUrl(),
+        'aiToolUrl' => \Myavana\Next\Core\LaunchScope::hairAiUrl('home_js'),
         'isLoggedIn' => $is_logged_in,
         'currentUserId' => $is_logged_in ? $current_user->ID : 0,
         'currentUserName' => $is_logged_in ? \Myavana\Next\Core\MemberName::forUser($current_user) : '',
@@ -425,7 +425,7 @@ function myavana_luxury_home_view() {
                                 </div>
                             </a>
                             <?php else: ?>
-                            <a class="quick-action-card" href="<?php echo esc_url(\Myavana\Next\Core\LaunchScope::hairAiUrl()); ?>" target="_blank" rel="noopener noreferrer">
+                            <a class="quick-action-card" href="<?php echo esc_url(\Myavana\Next\Core\LaunchScope::hairAiUrl('home_quick_action')); ?>" target="_blank" rel="noopener noreferrer">
                                 <div class="action-icon">
                                     <i data-lucide="sparkles" aria-hidden="true"></i>
                                 </div>
@@ -640,7 +640,7 @@ function myavana_luxury_home_view() {
                                 Get instant, professional-grade analysis of your hair health, texture, and needs
                                 using our advanced AI vision technology.
                             </p>
-                            <a href="<?php echo esc_url(\Myavana\Next\Core\LaunchScope::hairAiUrl()); ?>" class="myavana-luxury-feature-link" target="_blank" rel="noopener noreferrer">
+                            <a href="<?php echo esc_url(\Myavana\Next\Core\LaunchScope::hairAiUrl('home_feature_card')); ?>" class="myavana-luxury-feature-link" target="_blank" rel="noopener noreferrer">
                                 Subscribe to HairAI <i data-lucide="arrow-right" aria-hidden="true"></i>
                             </a>
                         </div>
@@ -1068,7 +1068,7 @@ function myavana_luxury_home_view() {
             }
         } else if (modalType === 'ai-analysis') {
             // Hair analysis is the separate HairAI subscription product.
-            window.open(<?php echo wp_json_encode(\Myavana\Next\Core\LaunchScope::hairAiUrl()); ?>, '_blank', 'noopener');
+            window.open(<?php echo wp_json_encode(\Myavana\Next\Core\LaunchScope::hairAiUrl('home_ai_modal')); ?>, '_blank', 'noopener');
         }
     };
     </script>

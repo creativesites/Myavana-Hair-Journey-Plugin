@@ -119,6 +119,8 @@ body:has(#view-home.active) .myavana-next-container {
     .myavana-next-footer a:hover { color: #fff; }
     .myavana-next-footer-chat { padding: 0; border: 0; background: none; color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; margin-bottom: 22px; }
     .myavana-next-footer-chat span { color: #f8c5ac; }
+    .myavana-next-footer-shop { display: block; color: #fff; font-size: 14px; font-weight: 600; text-decoration: none; margin-bottom: 12px; }
+    .myavana-next-footer-shop span { color: #f8c5ac; }
     .myavana-next-footer-legal { display: flex; gap: 18px; margin-top: 0; }
     .myavana-next-footer-legal a { color: rgba(255,255,255,.48); font-size: 12px; }
     .myavana-next-footer-bottom { border-top: 1px solid rgba(255,255,255,.1); padding: 22px 0; color: rgba(255,255,255,.42); font-size: 12px; margin-top: 40px; }

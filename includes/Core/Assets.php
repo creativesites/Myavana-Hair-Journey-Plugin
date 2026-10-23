@@ -304,7 +304,7 @@ class Assets {
             'rewardsEnabled' => LaunchScope::REWARDS_ENABLED,
             'maxVideoBytes' => \Myavana\Next\Domain\Journal\MediaService::maxVideoBytes(),
             'showSignupWelcome' => !$showOnboardingWizard && LaunchScope::shouldShowSignupWelcome($currentUserId),
-            'hairAiUrl' => LaunchScope::hairAiUrl(),
+            'hairAiUrl' => LaunchScope::hairAiUrl('app_config'),
             'pluginUrl' => MYAVANA_NEXT_URL,
             'homeUrl' => home_url('/'),
             'loginUrl' => wp_login_url(get_permalink()),

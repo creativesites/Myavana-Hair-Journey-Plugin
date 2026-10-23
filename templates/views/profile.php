@@ -104,9 +104,12 @@ $avatarUrl = !empty($customAvatar) ? $customAvatar : get_avatar_url($currentUser
                 </div>
                 <div class="myavana-profile-hairid-grid" id="profile-hairid-grid"></div>
                 <p class="myavana-profile-hairid-note" id="profile-hairid-note"></p>
-                <a class="myavana-text-action myavana-profile-hairai-link" href="<?php echo esc_url(\Myavana\Next\Core\LaunchScope::hairAiUrl()); ?>" target="_blank" rel="noopener">
+                <a class="myavana-text-action myavana-profile-hairai-link" href="<?php echo esc_url(\Myavana\Next\Core\LaunchScope::hairAiUrl('profile_hairid')); ?>" target="_blank" rel="noopener">
                     <?php esc_html_e('Get your HairID with MYAVANA HairAI', 'myavana-hair-journey-next'); ?> <span aria-hidden="true">↗</span>
                 </a>
+                <p class="myavana-profile-hairai-return" id="profile-hairai-return">
+                    <?php esc_html_e('Done your HairAI analysis? Your results don\'t sync into Hair Journey yet. We\'ll show them here once HairAI is connected, and nothing will be filled in until then.', 'myavana-hair-journey-next'); ?>
+                </p>
             </section>
 
             <!-- Milestones -->
