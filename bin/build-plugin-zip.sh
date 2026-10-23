@@ -33,6 +33,8 @@
 set -euo pipefail
 
 REF="${1:-main}"
+# Folder name inside the ZIP; see the note at the archive step.
+ZIP_ROOT="${ZIP_ROOT:-myavana-hair-journey-next}"
 PLUGIN_FILE="myavana-hair-journey-next.php"
 DIST_DIR="dist"
 
@@ -90,7 +92,7 @@ fi
 VERSION="$HEADER_VERSION"
 mkdir -p "$DIST_DIR"
 
-OUT_NAME="${ZIP_ROOT_NAME:-${ZIP_ROOT:-myavana-hair-journey-next}}-${VERSION}-${SHORT_SHA}.zip"
+OUT_NAME="${ZIP_ROOT}-${VERSION}-${SHORT_SHA}.zip"
 OUT_PATH="${DIST_DIR}/${OUT_NAME}"
 
 echo "Building $OUT_NAME from $REF ($COMMIT_SHA)..."
@@ -101,7 +103,6 @@ echo "Building $OUT_NAME from $REF ($COMMIT_SHA)..."
 # ZIP_ROOT is the folder name inside the ZIP. WordPress identifies a plugin by its folder,
 # so it must equal the folder already on the server, or wp-admin installs a SECOND copy
 # beside the live one. Production's folder is Myavana-Hair-Journey-Plugin.
-ZIP_ROOT="${ZIP_ROOT:-myavana-hair-journey-next}"
 # Dev-only paths never ship: tests, demo-data seeders (scripts/), build tooling.
 git archive --format=zip --prefix="${ZIP_ROOT}/" "$REF" -- . \
   ':(exclude)tests' ':(exclude)scripts' ':(exclude)bin' ':(exclude).gitignore' -o "$OUT_PATH"
