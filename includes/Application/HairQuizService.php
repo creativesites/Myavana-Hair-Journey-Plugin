@@ -106,7 +106,15 @@ class HairQuizService {
         ]],
     ];
 
+    /** The quiz can be shipped switched off: define('MYAVANA_NEXT_QUIZ_DISABLED', true) in wp-config.php. */
+    public static function enabled(): bool {
+        return !(defined('MYAVANA_NEXT_QUIZ_DISABLED') && MYAVANA_NEXT_QUIZ_DISABLED);
+    }
+
     public static function init(): void {
+        if (!self::enabled()) {
+            return;
+        }
         add_action('init', [__CLASS__, 'registerRewrite']);
         add_filter('query_vars', static function ($vars) {
             $vars[] = 'myavana_quiz';

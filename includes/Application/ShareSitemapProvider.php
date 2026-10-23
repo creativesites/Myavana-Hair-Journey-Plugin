@@ -33,7 +33,7 @@ class ShareSitemapProvider extends \WP_Sitemaps_Provider {
             $offset
         ), ARRAY_A);
         $urls = [];
-        if ((int) $page_num === 1) {
+        if ((int) $page_num === 1 && HairQuizService::enabled()) {
             $urls[] = ['loc' => HairQuizService::url()]; // the quiz is a public landing page
         }
         foreach ((array) $rows as $row) {
