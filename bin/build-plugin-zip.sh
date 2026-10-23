@@ -104,8 +104,8 @@ echo "Building $OUT_NAME from $REF ($COMMIT_SHA)..."
 # so it must equal the folder already on the server, or wp-admin installs a SECOND copy
 # beside the live one. Production's folder is Myavana-Hair-Journey-Plugin.
 # Dev-only paths never ship: tests, demo-data seeders (scripts/), build tooling.
-git archive --format=zip --prefix="${ZIP_ROOT}/" "$REF" -- . \
-  ':(exclude)tests' ':(exclude)scripts' ':(exclude)bin' ':(exclude).gitignore' -o "$OUT_PATH"
+git archive --format=zip --prefix="${ZIP_ROOT}/" -o "$OUT_PATH" "$REF" -- . \
+  ':(exclude)tests' ':(exclude)scripts' ':(exclude)bin' ':(exclude).gitignore'
 
 shasum -a 256 "$OUT_PATH" | awk '{print $1}' > "${OUT_PATH}.sha256"
 
