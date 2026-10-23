@@ -68,7 +68,8 @@
     transform: translateY(-50%);
     width: 100% !important;
     height: 100%;
-    background: url('https://6vt.d95.myftpupload.com/wp-content/uploads/2025/06/tahiti-spears-fJ4ZXJZXnvw-unsplash-scaled.jpg') no-repeat center center/cover;
+    background-color: var(--myavana-light-coral);
+    background-image: var(--gradient-coral);
     border-radius: 40px 0 0 40px;
 }
 /* Responsive Styles */

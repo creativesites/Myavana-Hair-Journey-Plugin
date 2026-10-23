@@ -3946,6 +3946,9 @@
     let newActivityAvailable = false;
 
     function startActivityPolling() {
+        // myavana_ci_check_activity is member-only (wp_ajax_ only, no nopriv
+        // handler), so guests would get HTTP 400 from admin-ajax every poll.
+        if (settings.isGuest || !parseInt(settings.userId, 10)) return;
         // Check for new activity every 30 seconds
         activityPollInterval = setInterval(checkForNewActivity, 30000);
     }

@@ -678,7 +678,7 @@ function myavana_luxury_home_view() {
                                                             </div>
                             <h3 class="myavana-luxury-feature-title">Community Support</h3>
                             <p class="myavana-luxury-feature-description">
-                                Connect with thousands of women on similar journeys. Share experiences,
+                                Connect with women on similar hair journeys. Share experiences,
                                 get advice, and celebrate wins together.
                             </p>
                             <a href="#auth" class="myavana-luxury-feature-link" data-open-auth="signup">
@@ -784,7 +784,7 @@ function myavana_luxury_home_view() {
                         <span class="gradient-text">Your Hair Journey?</span>
                     </h2>
                     <p class="myavana-luxury-final-cta-description">
-                        Join thousands of women who've already started their hair transformation with MYAVANA.
+                        Join women building a hair-care plan around their real goals.
                         Your beautiful hair journey starts here.
                     </p>
                     <div class="myavana-luxury-final-cta-actions">
@@ -810,7 +810,7 @@ function myavana_luxury_home_view() {
                         </div>
                         <div class="trust-item">
                             <i data-lucide="heart" aria-hidden="true"></i>
-                            <span>50K+ Happy Users</span>
+                            <span>Private progress tracking</span>
                         </div>
                     </div>
                 </div>

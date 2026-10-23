@@ -30,6 +30,7 @@ MyavanaNext.HomeTimeline = (function() {
     let mode = 'member';
     let startedAt = null;
     let engine = null;
+    let booting = false;
     let ruler = null;
     let focus = 0;
     let target = 0;
@@ -94,7 +95,8 @@ MyavanaNext.HomeTimeline = (function() {
         const io = new IntersectionObserver((entries) => {
             entries.forEach((e) => {
                 visible = e.isIntersecting;
-                if (visible && !engine) boot();
+                // Boot once. A failed 3D import falls back to CSS, so never retry it.
+                if (visible && !booting) { booting = true; boot(); }
                 if (visible) start(); else stop();
             });
         }, { rootMargin: '200px 0px' });
@@ -117,14 +119,16 @@ MyavanaNext.HomeTimeline = (function() {
     }
 
     async function boot() {
-        const canGL = !reduceMotion && supportsWebGL();
+        const shipped = !!(window.myavanaNextData && window.myavanaNextData.strand3dAvailable);
+        const canGL = shipped && !reduceMotion && supportsWebGL();
         if (canGL) {
             try {
                 const base = (window.myavanaNextData && window.myavanaNextData.pluginUrl) || '/wp-content/plugins/Myavana-Hair-Journey-Plugin/';
                 const THREE = await import(`${base}assets/vendor/three/three.module.min.js?ver=${THREE_VERSION}`);
                 engine = Strand3D(THREE, stage, items);
             } catch (err) {
-                console.warn('[Strand] 3D unavailable, using CSS timeline', err);
+                // three.js is optional: a missing or blocked module is the
+                // expected case, so fall back silently to the CSS timeline.
                 engine = null;
             }
         }

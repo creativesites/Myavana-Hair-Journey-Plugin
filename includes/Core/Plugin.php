@@ -55,6 +55,8 @@ class Plugin {
         \Myavana\Next\Application\WeeklyNoteService::init();
         \Myavana\Next\Application\HomeTimelineService::init();
         \Myavana\Next\Application\ShareService::init();
+        \Myavana\Next\Core\SeoMeta::init();
+        \Myavana\Next\Core\HttpsAssets::init();
 
         // Stories: expired ones are cleared out daily.
         add_action('myavana_stories_prune', [\Myavana\Next\Domain\Community\StoryRepository::class, 'prune']);

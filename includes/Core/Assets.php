@@ -312,6 +312,8 @@ class Assets {
             'googleAuthEnabled' => $googleAuth->isEnabled(),
             'googleClientId' => $googleAuth->getClientId(),
             'chatApiBase' => $chatApiBase,
+            // The 3D strand needs a vendored three.js; only ask for it when it is shipped.
+            'strand3dAvailable' => is_file(MYAVANA_NEXT_PATH . 'assets/vendor/three/three.module.min.js'),
         ]);
     }
 }
