@@ -882,6 +882,15 @@
     animation: myavanaModalEnter 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* social-feed.css sets .myavana-modal-content { overflow: hidden } and loads later, which
+   would clip this card's long content. Two classes beat that single-class rule. */
+.myavana-modal-content.myavana-guidelines-card {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    max-height: min(90vh, 90dvh);
+}
+
 .myavana-guidelines-badge {
     display: inline-block;
     padding: 4px 12px;
