@@ -211,6 +211,7 @@ class Assets {
         $modules = [
             'store' => 'assets/js/store.js',
             'api' => 'assets/js/api.js',
+            'mod-track' => 'assets/js/modules/track.js',
             'mya-widget-core' => 'assets/js/myavana-widget.js',
             'mod-mya-widget' => 'assets/js/modules/mya-widget-embed.js',
             'mod-media' => 'assets/js/modules/media.js',
@@ -312,6 +313,7 @@ class Assets {
             'googleAuthEnabled' => $googleAuth->isEnabled(),
             'googleClientId' => $googleAuth->getClientId(),
             'chatApiBase' => $chatApiBase,
+            'analytics' => Analytics::clientConfig(),
             // The 3D strand needs a vendored three.js; only ask for it when it is shipped.
             'strand3dAvailable' => is_file(MYAVANA_NEXT_PATH . 'assets/vendor/three/three.module.min.js'),
         ]);

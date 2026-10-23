@@ -174,6 +174,7 @@ MyavanaNext.Auth = (function() {
                 password: form.querySelector('#myavana-auth-signup-password').value,
                 terms: form.querySelector('#myavana-auth-terms').checked,
             });
+            if (MyavanaNext.Track) MyavanaNext.Track.event('signup_completed');
             onAuthSuccess(data.message);
         } catch (err) {
             showMessage(err.message || 'Unable to create your account. Please try again.', 'error');
