@@ -27,15 +27,38 @@ class ShareService {
     public const PARAM = 'mhj_share';
     private const TOKEN_META = 'myavana_share_token';
     private const CAPTION_META = 'myavana_share_caption';
+    private const REWRITE_VERSION = '1';
 
     public static function init(): void {
+        add_action('init', [__CLASS__, 'registerRewrite']);
+        add_filter('query_vars', static function ($vars) {
+            $vars[] = self::PARAM;
+            return $vars;
+        });
         add_action('template_redirect', [__CLASS__, 'maybeRender'], 0);
+        add_action('init', [__CLASS__, 'registerSitemap'], 20);
+    }
+
+    /** Clean public path: /share/p123/ (the old ?mhj_share=p123 form 301s here). */
+    public static function registerRewrite(): void {
+        add_rewrite_rule('^share/([^/]+)/?$', 'index.php?' . self::PARAM . '=$matches[1]', 'top');
+        // Rewrite rules are cached by WordPress; refresh them once per rule-set version.
+        if (get_option('myavana_next_share_rewrite_v') !== self::REWRITE_VERSION) {
+            flush_rewrite_rules(false);
+            update_option('myavana_next_share_rewrite_v', self::REWRITE_VERSION, true);
+        }
+    }
+
+    public static function registerSitemap(): void {
+        if (function_exists('wp_register_sitemap_provider')) {
+            wp_register_sitemap_provider('myavanashare', new ShareSitemapProvider());
+        }
     }
 
     // ------------------------------------------------------------ Links
 
     public static function url(string $key): string {
-        return add_query_arg(self::PARAM, rawurlencode($key), home_url('/'));
+        return home_url('/share/' . rawurlencode($key) . '/');
     }
 
     /** @return string|\WP_Error */
@@ -186,13 +209,22 @@ class ShareService {
     // ------------------------------------------------------------ Page
 
     public static function maybeRender(): void {
-        if (empty($_GET[self::PARAM])) {
+        $viaQuery = !empty($_GET[self::PARAM]);
+        $key = $viaQuery ? sanitize_text_field(wp_unslash($_GET[self::PARAM])) : (string) get_query_var(self::PARAM);
+        if ($key === '') {
             return;
         }
-        $key = sanitize_text_field(wp_unslash($_GET[self::PARAM]));
         $share = (new self())->resolve($key);
         if (!$share) {
-            wp_safe_redirect(home_url('/'));
+            // A dead or private link is a real 404, not a redirect, so search engines drop it.
+            global $wp_query;
+            $wp_query->set_404();
+            status_header(404);
+            nocache_headers();
+            return;
+        }
+        if ($viaQuery) {
+            wp_redirect(self::url($key), 301);
             exit;
         }
         status_header(200);
@@ -207,6 +239,8 @@ class ShareService {
         $desc = wp_trim_words($s['text'] !== '' ? $s['text'] : __('A moment from a MYAVANA hair journey.', 'myavana-hair-journey-next'), 40, '…');
         $logo = MYAVANA_NEXT_URL . 'assets/images/myavana-primary-logo.png';
         $image = $s['image'] ?: '';
+        // Community posts are public by design; a journey entry is only "private by link".
+        $indexable = ($s['kind'] ?? '') === __('Community', 'myavana-hair-journey-next');
         $date = $s['date'] ? date_i18n('F j, Y', strtotime($s['date'])) : '';
         ?>
 <!doctype html>
@@ -217,6 +251,7 @@ class ShareService {
 <title><?php echo esc_html($s['title'] . ' · ' . $site); ?></title>
 <meta name="description" content="<?php echo esc_attr($desc); ?>">
 <link rel="canonical" href="<?php echo esc_url($url); ?>">
+<meta name="robots" content="<?php echo $indexable ? 'index,follow,max-image-preview:large' : 'noindex,nofollow'; ?>">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="<?php echo esc_attr($site); ?>">
 <meta property="og:title" content="<?php echo esc_attr($s['title']); ?>">

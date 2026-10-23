@@ -359,8 +359,7 @@ MyavanaNext.Share = (function() {
 
     /** A public Community post (link is public; no request needed). */
     function post(p) {
-        const u = new URL(shareBase());
-        u.searchParams.set('mhj_share', `p${p.id}`);
+        const u = new URL(`share/p${p.id}/`, shareBase());
         open(Object.assign({ heading: 'Share this post', url: u.toString() }, p));
     }
 
