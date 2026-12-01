@@ -487,7 +487,7 @@ class Myavana_Social_Features {
         }
 
         $sql = "
-            SELECT p.*, u.display_name, u.user_email,
+            SELECT p.*, u.display_name,
                    ({$relevance_expression}) as relevance_score,
                    (SELECT COUNT(*) FROM {$wpdb->prefix}myavana_post_likes WHERE post_id = p.id) as likes_count,
                    (SELECT COUNT(*) FROM {$wpdb->prefix}myavana_post_comments WHERE post_id = p.id) as comments_count
@@ -1498,7 +1498,7 @@ class Myavana_Social_Features {
         $users_table = $wpdb->users;
         
         $trending_posts = $wpdb->get_results("
-            SELECT p.*, u.display_name, u.user_email,
+            SELECT p.*, u.display_name,
                    (p.likes_count + p.comments_count + p.shares_count) as engagement_score
             FROM $posts_table p
             LEFT JOIN $users_table u ON p.user_id = u.ID

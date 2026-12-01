@@ -161,6 +161,8 @@ class AuthRoutes extends RestController {
                 'email' => $user->user_email,
                 'name' => $user->display_name,
                 'exp' => time() + 300,
+                // Chat tokens are for the Mya backend only; the REST API refuses this audience.
+                'aud' => 'mya',
             ];
         } else {
             // Guest token for unauthenticated visitors
@@ -171,6 +173,7 @@ class AuthRoutes extends RestController {
                 'name' => 'Guest',
                 'isGuest' => true,
                 'exp' => time() + 300,
+                'aud' => 'mya',
             ];
         }
 
@@ -203,14 +206,38 @@ class AuthRoutes extends RestController {
         $data = $request->get_json_params() ?: $request->get_params();
         $email = sanitize_email($data['email'] ?? '');
         $name  = sanitize_text_field($data['name'] ?? '');
-        $hairType = sanitize_text_field($data['hairType'] ?? '');
+        $hairType = sanitize_text_field($data['hairType'] ?? ($data['hair_type'] ?? ''));
+        $apiToken = is_string($data['apiToken'] ?? null) ? trim($data['apiToken']) : '';
 
         if (empty($email)) {
             return $this->respondError(__('Email is required for synchronization.', 'myavana-hair-journey-next'), 'missing_email', 400);
         }
 
+        // Proof of identity: the app's own MYAVANA API session must belong to this email.
+        // Builds that send no proof are still served while MYAVANA_SYNC_REQUIRE_PROOF is
+        // false (the default, for app versions already installed), but they are rate
+        // limited and cannot change an existing member's data.
+        $proven = false;
+        if ($apiToken !== '') {
+            $verifiedEmail = $this->verifyAppSessionEmail($apiToken);
+            if (!$verifiedEmail || strtolower($verifiedEmail) !== strtolower($email)) {
+                return $this->respondError(__('Could not verify your MYAVANA account. Please sign in again.', 'myavana-hair-journey-next'), 'unverified', 401);
+            }
+            $proven = true;
+        } else {
+            if (defined('MYAVANA_SYNC_REQUIRE_PROOF') && MYAVANA_SYNC_REQUIRE_PROOF) {
+                return $this->respondError(__('Please update the MYAVANA app to continue.', 'myavana-hair-journey-next'), 'proof_required', 401);
+            }
+            if (!$this->allowUnprovenSync()) {
+                return $this->respondError(__('Too many requests. Please try again later.', 'myavana-hair-journey-next'), 'rate_limited', 429);
+            }
+            $count = (int) get_option('myavana_unproven_mobile_syncs', 0);
+            update_option('myavana_unproven_mobile_syncs', $count + 1, false);
+        }
+
         $user = get_user_by('email', $email);
         $userId = 0;
+        $created = false;
 
         if (!$user) {
             $username = sanitize_user(explode('@', $email)[0]);
@@ -223,6 +250,7 @@ class AuthRoutes extends RestController {
             if (is_wp_error($userId)) {
                 return $this->fromWpError($userId);
             }
+            $created = true;
 
             if (!empty($name)) {
                 wp_update_user([
@@ -234,7 +262,7 @@ class AuthRoutes extends RestController {
             $user = get_userdata($userId);
         } else {
             $userId = (int) $user->ID;
-            if (!empty($name) && empty($user->display_name)) {
+            if ($proven && !empty($name) && empty($user->display_name)) {
                 wp_update_user([
                     'ID' => $userId,
                     'display_name' => $name,
@@ -242,16 +270,18 @@ class AuthRoutes extends RestController {
             }
         }
 
-        if (!empty($hairType)) {
+        if (!empty($hairType) && ($proven || $created)) {
             update_user_meta($userId, 'myavana_hair_type', $hairType);
         }
 
-        // Issue 30-day mobile auth token
+        // 30-day mobile token. "pv" records whether the app proved the identity, so
+        // services can require proven tokens once old app builds have aged out.
         $payload = [
             'userId' => $userId,
             'email' => $email,
             'name' => $user->display_name ?: $name ?: $user->user_login,
             'exp' => time() + (86400 * 30),
+            'pv' => $proven,
         ];
 
         $secret = defined('MYAVANA_CHAT_SECRET') ? MYAVANA_CHAT_SECRET : wp_salt('auth');
@@ -263,9 +293,46 @@ class AuthRoutes extends RestController {
             'name' => $user->display_name ?: $name ?: $user->user_login,
             'avatar' => get_avatar_url($userId, ['size' => 96]),
             'token' => $token,
+            'expiresAt' => $payload['exp'],
+            'proven' => $proven,
             'hairType' => (string) get_user_meta($userId, 'myavana_hair_type', true) ?: $hairType,
             'synced' => true,
         ]);
+    }
+
+    /**
+     * Asks the MYAVANA API whose session this is. Returns the account email, or null.
+     */
+    private function verifyAppSessionEmail(string $apiToken): ?string {
+        $base = defined('MYAVANA_APP_API_BASE') ? MYAVANA_APP_API_BASE : 'https://api.myavana.com/';
+        $response = wp_remote_get(trailingslashit($base) . 'Account/userDetails', [
+            'timeout' => 8,
+            'headers' => [
+                'Authorization' => 'Bearer ' . $apiToken,
+                'Accept' => 'application/json',
+            ],
+        ]);
+        if (is_wp_error($response) || (int) wp_remote_retrieve_response_code($response) !== 200) {
+            return null;
+        }
+        $body = json_decode(wp_remote_retrieve_body($response), true);
+        $value = is_array($body) ? ($body['value'] ?? $body['Value'] ?? null) : null;
+        $email = is_array($value) ? ($value['email'] ?? $value['Email'] ?? null) : null;
+        return is_string($email) && is_email($email) ? $email : null;
+    }
+
+    /**
+     * At most 20 unproven syncs per IP per hour.
+     */
+    private function allowUnprovenSync(): bool {
+        $ip = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : 'unknown';
+        $key = 'myavana_sync_rl_' . md5($ip);
+        $hits = (int) get_transient($key);
+        if ($hits >= 20) {
+            return false;
+        }
+        set_transient($key, $hits + 1, HOUR_IN_SECONDS);
+        return true;
     }
 
     /**

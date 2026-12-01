@@ -255,10 +255,27 @@ MyavanaNext.Mya = (function () {
             registerLocalPlatform();
         }
 
-        if (!expectingUpgrade) return;
+        if (!expectingUpgrade) {
+            // Signed out (or no REST nonce): drop any member ID a previous
+            // visitor left in this browser.
+            if (!isLoggedIn() && window.MyavanaWidget.resetToGuest) window.MyavanaWidget.resetToGuest();
+            return;
+        }
 
         fetchChatToken(0);
+
+        // Chat tokens last 5 minutes. Rather than a timer, the widget asks for
+        // a fresh one before it talks to Mya, and only if this one is old.
+        if (window.MyavanaWidget.setTokenRefresher) {
+            window.MyavanaWidget.setTokenRefresher(function () {
+                if (Date.now() - lastTokenAt < TOKEN_REFRESH_MS) return Promise.resolve();
+                return fetchChatToken(1);
+            });
+        }
     }
+
+    var TOKEN_REFRESH_MS = 4 * 60 * 1000;
+    var lastTokenAt = 0;
 
     /**
      * Fetches the member's real WP user id for the chat identity upgrade.
@@ -271,16 +288,17 @@ MyavanaNext.Mya = (function () {
         var nonce = getNonce();
         if (!nonce) {
             if (window.MyavanaWidget.cancelIdentityWait) window.MyavanaWidget.cancelIdentityWait();
-            return;
+            return Promise.resolve();
         }
 
-        fetch(getRestUrl('auth/chat-token'), {
+        return fetch(getRestUrl('auth/chat-token'), {
             headers: { 'X-WP-Nonce': nonce },
             credentials: 'same-origin'
         })
             .then(function (res) { return res.json(); })
             .then(function (res) {
                 if (res && res.success && res.data && res.data.token) {
+                    lastTokenAt = Date.now();
                     window.MyavanaWidget.setContext({
                         chatToken: res.data.token,
                         wpUserId: res.data.userId,

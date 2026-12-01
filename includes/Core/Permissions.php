@@ -81,6 +81,12 @@ class Permissions {
             return 0;
         }
 
+        // Chat tokens (aud "mya") are handed to the Mya backend; they must not
+        // double as a login for this site's REST API.
+        if (!empty($payload['aud'])) {
+            return 0;
+        }
+
         return (int) ($payload['userId'] ?? 0);
     }
 

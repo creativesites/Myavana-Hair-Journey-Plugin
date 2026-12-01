@@ -214,6 +214,54 @@
         state.conversationId = conversationId;
     }
 
+    /**
+     * Headers for every call to the Mya backend. The signed chat token (from
+     * WordPress /auth/chat-token) is what proves who the member is; the user ID
+     * in the body is only a claim.
+     */
+    function myaHeaders(extra) {
+        var headers = Object.assign({}, extra || {});
+        var token = state.experienceContext && state.experienceContext.chatToken;
+        if (token) headers['X-Mya-Token'] = token;
+        return headers;
+    }
+
+    /**
+     * Resolves once the chat token is fresh enough to send. The host page
+     * (mya-widget-embed.js) supplies the refresher; tokens last 5 minutes, so a
+     * member who comes back to a page after a while gets a new one first.
+     * Never rejects: a failed refresh just sends with what we have.
+     */
+    function freshToken() {
+        if (typeof state.tokenRefresher !== 'function') return Promise.resolve();
+        try {
+            return Promise.resolve(state.tokenRefresher()).catch(function () {});
+        } catch (e) {
+            return Promise.resolve();
+        }
+    }
+
+    /**
+     * Signed-out visitor: never keep a member ID left in this browser by the
+     * last person who used it.
+     */
+    function resetToGuest() {
+        var stored = safeStorageGet(USER_ID_KEY);
+        if (stored && stored.indexOf('guest_') !== 0) {
+            var guestId = 'guest_' + uuid();
+            var conversationId = uuid();
+            safeStorageSet(USER_ID_KEY, guestId);
+            safeStorageSet(CONVERSATION_ID_KEY, conversationId);
+            state.userId = guestId;
+            state.conversationId = conversationId;
+            if (state.experienceContext) {
+                delete state.experienceContext.chatToken;
+                delete state.experienceContext.wpUserId;
+            }
+        }
+        resolveIdentity();
+    }
+
     // ---- Identity upgrade race guard ----
     //
     // On a WordPress page, init() starts the chat immediately under a guest
@@ -1948,7 +1996,7 @@
             '<div class="mya-skel" style="height:59px;border-radius:15px;margin-bottom:7px;"></div>'.repeat(3);
         container.appendChild(skeleton);
 
-        fetch(state.apiBase + '/conversations?userId=' + encodeURIComponent(state.userId))
+        freshToken().then(function () { return fetch(state.apiBase + '/conversations?userId=' + encodeURIComponent(state.userId), { headers: myaHeaders() }); })
             .then(function (res) { return res.json(); })
             .then(function (data) {
                 skeleton.remove();
@@ -2097,7 +2145,7 @@
     }
 
     function startNewConversation() {
-        fetch(state.apiBase + '/conversations/new', { method: 'POST' })
+        fetch(state.apiBase + '/conversations/new', { method: 'POST', headers: myaHeaders() })
             .then(function (res) { return res.json(); })
             .then(function (data) {
                 state.conversationId = data.conversationId;
@@ -2124,7 +2172,7 @@
 
         var statusEl = appendStatusIndicator('Loading conversation history…');
 
-        fetch(state.apiBase + '/conversations/' + encodeURIComponent(convId) + '?userId=' + encodeURIComponent(state.userId))
+        freshToken().then(function () { return fetch(state.apiBase + '/conversations/' + encodeURIComponent(convId) + '?userId=' + encodeURIComponent(state.userId), { headers: myaHeaders() }); })
             .then(function (res) { return res.json(); })
             .then(function (data) {
                 statusEl.remove();
@@ -2850,7 +2898,7 @@
 
             fetch(state.apiBase + '/audio/transcribe', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: myaHeaders({ 'Content-Type': 'application/json' }),
                 body: JSON.stringify({
                     audioData: base64Data,
                     mimeType: blobType,
@@ -3298,14 +3346,14 @@
             processLiveSpeechQueue();
         }
 
-        waitForIdentity().then(function () {
+        waitForIdentity().then(freshToken).then(function () {
             if (state.liveTurnToken !== myToken) return;
             return fetch(state.apiBase + '/chat/stream', {
                 method: 'POST',
-                headers: {
+                headers: myaHeaders({
                     'Content-Type': 'application/json',
                     'Accept': 'application/x-ndjson, text/plain;q=0.9'
-                },
+                }),
                 body: JSON.stringify({
                     message: text,
                     from: state.userId,
@@ -3529,7 +3577,7 @@
         if (turns.length > 0) {
             fetch(state.apiBase + '/chat/live/commit', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: myaHeaders({ 'Content-Type': 'application/json' }),
                 body: JSON.stringify({
                     userId: state.userId,
                     conversationId: state.conversationId,
@@ -4139,7 +4187,11 @@
         var safe = String(text)
             .replace(/&/g, '&amp;')
             .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;');
+            .replace(/>/g, '&gt;')
+            // Quotes too: a link URL containing " used to break out of href="..."
+            // and add event handlers to the rendered reply.
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
 
         // Inline pass. Bold before italic so "**x**" isn't eaten by the
         // single-asterisk rule.
@@ -5503,16 +5555,16 @@
         // Wait (briefly, bounded) for a pending wpUserId upgrade so the
         // request reads the member's real identity, not the throwaway guest
         // id init() started with - see waitForIdentity() above.
-        waitForIdentity().then(function () {
+        waitForIdentity().then(freshToken).then(function () {
         if (request.stopped) return;
         body.from = state.userId;
         return fetch(state.apiBase + '/chat/stream', {
             method: 'POST',
             signal: controller ? controller.signal : undefined,
-            headers: {
+            headers: myaHeaders({
                 'Content-Type': 'application/json',
                 'Accept': 'application/x-ndjson, text/plain;q=0.9'
-            },
+            }),
             body: JSON.stringify(body)
         })
             .then(function (res) {
@@ -5597,7 +5649,7 @@
         if (!state.apiBase || !state.userId) return;
         fetch(state.apiBase + '/events', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: myaHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify({
                 userId: state.userId,
                 conversationId: state.conversationId,
@@ -5702,6 +5754,10 @@
         // (all retries exhausted) so the widget stops waiting immediately
         // instead of idling out the full timeout on every message.
         cancelIdentityWait: function () { resolveIdentity(); },
+        // Host calls this for signed-out visitors so a previous member's ID is dropped.
+        resetToGuest: resetToGuest,
+        // Host supplies a function returning a promise that resolves once the chat token is fresh.
+        setTokenRefresher: function (fn) { state.tokenRefresher = typeof fn === 'function' ? fn : null; },
         registerLocalPlatform: registerLocalPlatform,
         registerPlatformAdapter: registerLocalPlatform, // SDK standard alias
         setCapabilities: function (caps) {
