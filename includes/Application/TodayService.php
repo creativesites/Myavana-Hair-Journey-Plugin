@@ -82,6 +82,9 @@ class TodayService {
             'greetingSubtext' => __('Let\'s take care of your hair today.', 'myavana-hair-journey-next'),
             'memberFirstName' => $memberName,
             'dayCount' => $dayCount,
+            // The real care streak (consecutive days). dayCount is "day N since
+            // her first entry"; Mya used to present that as a streak.
+            'streakDays' => $streakDays,
             'user' => $profile->toArray(),
             'hasRoutineSteps' => $hasRoutineSteps,
             'checklist' => $checklist,
